@@ -34,6 +34,12 @@ Thumbs.db
 coverage/
 client/coverage/
 
+# ─── Pruebas E2E (Playwright) ───────────────────────────────────────────────
+client/test-results/
+client/playwright-report/
+client/blob-report/
+client/.playwright/
+
 # ─── Asistencia de IA / scaffolding (no forma parte del entregable) ───────────
 .ai/
 skills/

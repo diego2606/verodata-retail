@@ -227,7 +227,7 @@ function EmptyState({ filtered, onCreate, onClear }: EmptyStateProps): React.Rea
       ) : (
         <Button type="button" size="sm" onClick={onCreate}>
           <Plus size={13} aria-hidden="true" />
-          New User
+          Nuevo colaborador
         </Button>
       )}
     </div>
@@ -1007,7 +1007,7 @@ export function UsersPage(): React.ReactElement {
         </div>
         <Button type="button" onClick={() => setShowCreate(true)}>
           <Plus size={15} aria-hidden="true" />
-          New User
+          Nuevo colaborador
         </Button>
       </div>
 
