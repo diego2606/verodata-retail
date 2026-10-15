@@ -774,7 +774,13 @@ export function CategoriesPage(): React.ReactElement {
       .listar()
       .then(json => {
         if (active && json.success) {
-          setMaestro(json.data.map(a => ({ codigo: a.codigo, nombre: a.nombre })));
+          // Solo los atributos activos: los desactivados (p. ej. los legados
+          // CAPACITY/MODEL) no deben poder asignarse a una categoría.
+          setMaestro(
+            json.data
+              .filter(a => a.activo)
+              .map(a => ({ codigo: a.codigo, nombre: a.nombre }))
+          );
         }
       })
       .catch(() => undefined);
