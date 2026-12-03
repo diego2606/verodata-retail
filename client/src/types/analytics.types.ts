@@ -29,6 +29,8 @@ export interface DashboardAnalytics {
     ingresos: number;
     /** Unidades del periodo anterior (para la tendencia ↑/↓). */
     unidades_anterior: number;
+    /** Miniatura del diseño (imagen principal del SKU). */
+    imagen_url: string | null;
   }>;
   stock_critico: Array<{
     producto_id: string;

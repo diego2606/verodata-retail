@@ -436,11 +436,17 @@ export function ActividadReciente({
       <div className="rounded-sm border border-hairline bg-canvas p-md">
         <div className="flex items-center justify-between gap-sm">
           <TituloBloque>Top productos</TituloBloque>
-          <Link to="/admin/products" className="text-xs text-primary-ink hover:underline">
+          <Link to="/admin/products" className="text-[13px] text-primary-ink hover:underline">
             Ver productos →
           </Link>
         </div>
-        <ul className="mt-md flex flex-col">
+        {/* Cabecera de columnas (diseño) */}
+        <div className="mt-md flex items-center gap-sm text-[11px] uppercase tracking-wide text-ink-mute">
+          <span className="min-w-0 flex-1 truncate">Producto / SKU</span>
+          <span className="w-11 shrink-0">Ud.</span>
+          <span className="w-[106px] shrink-0 text-right">Ingresos</span>
+        </div>
+        <ul className="mt-xs flex flex-col">
           {data.top_productos.length === 0 && (
             <li className="py-md text-center text-xs text-ink-mute">
               Aún no hay ventas registradas en el rango.
@@ -453,17 +459,27 @@ export function ActividadReciente({
                 key={producto.sku}
                 className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
               >
-                <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
-                  {producto.nombre}
+                {/* Miniatura 40×40 radio 6 (diseño) */}
+                <img
+                  src={producto.imagen_url ?? '/brand/logo-verodata.svg'}
+                  alt={producto.nombre}
+                  className="h-10 w-10 shrink-0 rounded-xs border border-hairline object-cover"
+                  loading="lazy"
+                />
+                {/* Nombre y SKU (columna del diseño) */}
+                <span className="flex min-w-0 flex-1 flex-col gap-xxs">
+                  <span className="truncate text-[13px] font-medium text-ink" title={producto.nombre}>
+                    {producto.nombre}
+                  </span>
+                  <span className="truncate font-mono text-[11px] text-ink-mute">{producto.sku}</span>
                 </span>
-                <span className="shrink-0 font-mono text-[11px] text-ink-mute">{producto.sku}</span>
                 <span
-                  className={cn('w-14 shrink-0 text-right font-mono text-xs', tendencia.color)}
+                  className={cn('w-11 shrink-0 text-right font-mono text-[13px]', tendencia.color)}
                   title="Unidades vs. periodo anterior"
                 >
                   {producto.unidades} {tendencia.simbolo}
                 </span>
-                <span className="w-24 shrink-0 text-right font-mono text-xs font-semibold text-ink">
+                <span className="w-[106px] shrink-0 text-right font-mono text-[13px] text-ink">
                   {formatearPrecio(producto.ingresos)}
                 </span>
               </li>

@@ -33,7 +33,14 @@ const DATA: DashboardAnalytics = {
     { estado: 'CANCELADO', cantidad: 2 },
   ],
   top_productos: [
-    { sku: 'CAL-001', nombre: 'Zapatilla Court', unidades: 12, ingresos: 2988, unidades_anterior: 9 },
+    {
+      sku: 'CAL-001',
+      nombre: 'Zapatilla Court',
+      unidades: 12,
+      ingresos: 2988,
+      unidades_anterior: 9,
+      imagen_url: null,
+    },
   ],
   stock_critico: [
     {

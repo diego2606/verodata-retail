@@ -51,6 +51,8 @@ export interface TopProductoRow {
   ingresos: number;
   /** HU012 (mejora de diseño): unidades del periodo anterior para la tendencia ↑/↓. */
   unidades_anterior: number;
+  /** Miniatura del diseño (imagen principal del SKU). */
+  imagen_url: string | null;
 }
 
 export const analyticsRepository = {
@@ -115,7 +117,8 @@ export const analyticsRepository = {
        )
        SELECT a.sku, a.nombre, a.unidades::int AS unidades,
               a.ingresos::float8 AS ingresos,
-              COALESCE(b.unidades, 0)::int AS unidades_anterior
+              COALESCE(b.unidades, 0)::int AS unidades_anterior,
+              pr.imagen_url
          FROM (
            SELECT sku, MAX(nombre) AS nombre,
                   SUM(cantidad) AS unidades,
@@ -130,6 +133,7 @@ export const analyticsRepository = {
             WHERE creado_en < CURRENT_DATE - ($1::int - 1)
             GROUP BY sku
          ) b ON b.sku = a.sku
+         LEFT JOIN productos pr ON pr.sku = a.sku
         ORDER BY a.ingresos DESC
         LIMIT 5`,
       [dias]

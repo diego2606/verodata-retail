@@ -129,6 +129,7 @@ export const analyticsService = {
           unidades: fila.unidades,
           ingresos: fila.ingresos,
           unidades_anterior: fila.unidades_anterior,
+          imagen_url: fila.imagen_url,
         })),
         stock_critico: stockCritico.map((fila) => ({
           producto_id: fila.producto_id,
