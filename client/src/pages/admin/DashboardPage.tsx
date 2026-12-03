@@ -3,7 +3,7 @@ import { Layers, Package, Warehouse, Users, type LucideIcon } from 'lucide-react
 import { apiClient } from '../../lib/apiClient';
 import { useApiData } from '../../lib/useApiData';
 import { useAuth } from '../../context/AuthContext';
-import { SeccionAnalitica, type RangoDias } from '../../components/admin/analytics/SeccionAnalitica';
+import { SeccionAnalitica, ActividadReciente, type RangoDias } from '../../components/admin/analytics/SeccionAnalitica';
 import type { DashboardAnalytics } from '../../types/analytics.types';
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
@@ -119,7 +119,7 @@ export function DashboardPage(): React.ReactElement {
       {/* Sección analítica: el pulso del negocio (diseño) */}
       <SeccionAnalitica estado={analitica.estado} rango={rango} onRango={setRango} onReintentar={analitica.recargar} />
 
-      {/* Indicadores del negocio: resumen del sistema */}
+      {/* Indicadores del negocio: resumen del sistema (diseño: debajo de Ingresos/Estados) */}
       <section aria-label="Indicadores del negocio">
         <h2 className="mb-lg text-[18px] font-medium text-ink">
           Tu operación, de un vistazo
@@ -150,6 +150,9 @@ export function DashboardPage(): React.ReactElement {
               })}
         </div>
       </section>
+
+      {/* Actividad reciente (diseño: Top productos + Stock crítico, al final) */}
+      <ActividadReciente estado={analitica.estado} />
     </div>
   );
 }

@@ -298,8 +298,7 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
         />
       </div>
 
-      {/* Ventas por día + distribución por estado */}
-      <div className="grid gap-md lg:grid-cols-3">
+      {/* Ventas por día + distribución por estado */}      <div className="grid gap-md lg:grid-cols-3">
         <div className="rounded-sm border border-hairline bg-canvas p-md lg:col-span-2">
           <div className="flex items-start justify-between gap-md">
             <TituloBloque subtitulo={`${data.rango_dias} días · Ventas confirmadas`}>
@@ -399,108 +398,134 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
         </div>
       </div>
 
-      {/* Top productos + alertas de stock */}
-      <div className="grid gap-md lg:grid-cols-2">
-        <div className="rounded-sm border border-hairline bg-canvas p-md">
-          <div className="flex items-center justify-between gap-sm">
-            <TituloBloque>Top productos</TituloBloque>
-            <Link to="/admin/products" className="text-xs text-primary-ink hover:underline">
-              Ver productos →
-            </Link>
-          </div>
-          <ul className="mt-md flex flex-col">
-            {data.top_productos.length === 0 && (
-              <li className="py-md text-center text-xs text-ink-mute">
-                Aún no hay ventas registradas en el rango.
-              </li>
-            )}
-            {data.top_productos.map((producto) => {
-              const tendencia = tendenciaDe(producto.unidades, producto.unidades_anterior);
-              return (
-                <li
-                  key={producto.sku}
-                  className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
-                >
-                  <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
-                    {producto.nombre}
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] text-ink-mute">{producto.sku}</span>
-                  <span
-                    className={cn('w-14 shrink-0 text-right font-mono text-xs', tendencia.color)}
-                    title="Unidades vs. periodo anterior"
-                  >
-                    {producto.unidades} {tendencia.simbolo}
-                  </span>
-                  <span className="w-24 shrink-0 text-right font-mono text-xs font-semibold text-ink">
-                    {formatearPrecio(producto.ingresos)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        <div className="rounded-sm border border-hairline bg-canvas p-md">
-          <div className="flex items-center justify-between gap-sm">
-            <TituloBloque subtitulo="Agotados primero. Prioriza lo que necesita repos.">
-              Stock crítico
-            </TituloBloque>
-            {data.stock_critico.length > 0 && (
-              <span className="rounded-full bg-[#fff7ed] px-sm py-xxs text-[11px] text-[#b45309]">
-                {data.stock_critico.length} alertas
-              </span>
-            )}
-          </div>
-          {data.stock_critico.length === 0 ? (
-            <p className="mt-md text-xs text-ink-mute">
-              Ningún producto activo está en o bajo su stock mínimo. 👍
-            </p>
-          ) : (
-            <>
-              <ul className="mt-md flex flex-col">
-                {data.stock_critico.map((producto) => (
-                  <li
-                    key={producto.producto_id}
-                    className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
-                      {producto.nombre}
-                      <span className="ml-1 font-mono text-[11px] text-ink-mute">
-                        · Stock {producto.stock_actual} / mín. {producto.stock_minimo}
-                      </span>
-                    </span>
-                    {producto.stock_actual === 0 ? (
-                      <span className="shrink-0 rounded-full bg-[#fef2f2] px-sm py-xxs text-[11px] text-[#dc2626]">
-                        AGOTADO
-                      </span>
-                    ) : (
-                      <span className="shrink-0 font-mono text-xs font-medium text-[#b45309]">
-                        Faltan {producto.stock_minimo - producto.stock_actual}
-                      </span>
-                    )}
-                    <Link
-                      to={`/admin/reposiciones/nueva?producto_id=${producto.producto_id}`}
-                      className="shrink-0 text-xs font-medium text-primary-ink transition-colors hover:underline"
-                      aria-label={`Reponer ${producto.sku}`}
-                    >
-                      Reponer →
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link to="/admin/inventory" className="mt-md inline-block text-xs text-primary-ink hover:underline">
-                Ver las {data.stock_critico.length} alertas →
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
-
       {/* Notas del rango (diseño) */}
       <p className="text-[11px] text-ink-mute">
         Última actualización: {new Date().toLocaleString('es-PE')} · Deltas calculados contra el
         periodo inmediatamente anterior.
       </p>
+    </div>
+  );
+}
+
+/**
+ * "Actividad reciente" del diseño: Top productos + Stock crítico. Va como
+ * bloque separado (debajo de los Indicadores del negocio), por eso es un
+ * componente propio con su propio estado de carga.
+ */
+export function ActividadReciente({
+  estado,
+}: {
+  estado: EstadoApi<DashboardAnalytics>;
+}): React.ReactElement | null {
+  if (estado.status === 'loading') {
+    return (
+      <div className="grid animate-pulse gap-md lg:grid-cols-2" aria-hidden="true">
+        <div className="h-56 rounded-sm border border-hairline bg-canvas" />
+        <div className="h-56 rounded-sm border border-hairline bg-canvas" />
+      </div>
+    );
+  }
+
+  // En error, el banner principal de la sección analítica ya comunica y
+  // ofrece reintento; aquí no duplicamos el mensaje.
+  if (estado.status !== 'success') return null;
+
+  const data = estado.data;
+  return (
+    <div className="grid gap-md lg:grid-cols-2">
+      <div className="rounded-sm border border-hairline bg-canvas p-md">
+        <div className="flex items-center justify-between gap-sm">
+          <TituloBloque>Top productos</TituloBloque>
+          <Link to="/admin/products" className="text-xs text-primary-ink hover:underline">
+            Ver productos →
+          </Link>
+        </div>
+        <ul className="mt-md flex flex-col">
+          {data.top_productos.length === 0 && (
+            <li className="py-md text-center text-xs text-ink-mute">
+              Aún no hay ventas registradas en el rango.
+            </li>
+          )}
+          {data.top_productos.map((producto) => {
+            const tendencia = tendenciaDe(producto.unidades, producto.unidades_anterior);
+            return (
+              <li
+                key={producto.sku}
+                className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
+              >
+                <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
+                  {producto.nombre}
+                </span>
+                <span className="shrink-0 font-mono text-[11px] text-ink-mute">{producto.sku}</span>
+                <span
+                  className={cn('w-14 shrink-0 text-right font-mono text-xs', tendencia.color)}
+                  title="Unidades vs. periodo anterior"
+                >
+                  {producto.unidades} {tendencia.simbolo}
+                </span>
+                <span className="w-24 shrink-0 text-right font-mono text-xs font-semibold text-ink">
+                  {formatearPrecio(producto.ingresos)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="rounded-sm border border-hairline bg-canvas p-md">
+        <div className="flex items-center justify-between gap-sm">
+          <TituloBloque subtitulo="Agotados primero. Prioriza lo que necesita repos.">
+            Stock crítico
+          </TituloBloque>
+          {data.stock_critico.length > 0 && (
+            <span className="rounded-full bg-[#fff7ed] px-sm py-xxs text-[11px] text-[#b45309]">
+              {data.stock_critico.length} alertas
+            </span>
+          )}
+        </div>
+        {data.stock_critico.length === 0 ? (
+          <p className="mt-md text-xs text-ink-mute">
+            Ningún producto activo está en o bajo su stock mínimo. 👍
+          </p>
+        ) : (
+          <>
+            <ul className="mt-md flex flex-col">
+              {data.stock_critico.map((producto) => (
+                <li
+                  key={producto.producto_id}
+                  className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
+                >
+                  <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
+                    {producto.nombre}
+                    <span className="ml-1 font-mono text-[11px] text-ink-mute">
+                      · Stock {producto.stock_actual} / mín. {producto.stock_minimo}
+                    </span>
+                  </span>
+                  {producto.stock_actual === 0 ? (
+                    <span className="shrink-0 rounded-full bg-[#fef2f2] px-sm py-xxs text-[11px] text-[#dc2626]">
+                      AGOTADO
+                    </span>
+                  ) : (
+                    <span className="shrink-0 font-mono text-xs font-medium text-[#b45309]">
+                      Faltan {producto.stock_minimo - producto.stock_actual}
+                    </span>
+                  )}
+                  <Link
+                    to={`/admin/reposiciones/nueva?producto_id=${producto.producto_id}`}
+                    className="shrink-0 text-xs font-medium text-primary-ink transition-colors hover:underline"
+                    aria-label={`Reponer ${producto.sku}`}
+                  >
+                    Reponer →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link to="/admin/inventory" className="mt-md inline-block text-xs text-primary-ink hover:underline">
+              Ver las {data.stock_critico.length} alertas →
+            </Link>
+          </>
+        )}
+      </div>
     </div>
   );
 }

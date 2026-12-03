@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { SeccionAnalitica } from './SeccionAnalitica';
+import { SeccionAnalitica, ActividadReciente } from './SeccionAnalitica';
 import type { DashboardAnalytics } from '../../../types/analytics.types';
 import type { EstadoApi } from '../../../lib/useApiData';
 
@@ -77,7 +77,7 @@ describe('SeccionAnalitica', () => {
     expect(screen.queryByText('Ventas de hoy')).not.toBeInTheDocument();
   });
 
-  it('renderiza KPIs, top productos y alertas con datos', () => {
+  it('renderiza KPIs y deltas con datos', () => {
     montar(EXITO);
     expect(screen.getByText('Ventas de hoy')).toBeInTheDocument();
     // El monto aparece en el KPI y en el total del rango del gráfico.
@@ -85,12 +85,38 @@ describe('SeccionAnalitica', () => {
     // Deltas del diseño: ↑ 13.7% vs. ayer.
     expect(screen.getByText('↑ 13.7% vs. ayer')).toBeInTheDocument();
     expect(screen.getByText('↑ 2 pedidos vs. ayer')).toBeInTheDocument();
+    // La actividad reciente es un bloque aparte (no vive en esta sección).
+    expect(screen.queryByText('Zapatilla Court')).not.toBeInTheDocument();
+  });
+
+  it('ActividadReciente renderiza top productos y alertas con datos', () => {
+    render(
+      <MemoryRouter>
+        <ActividadReciente estado={EXITO} />
+      </MemoryRouter>
+    );
     expect(screen.getByText('Zapatilla Court')).toBeInTheDocument();
     expect(screen.getByText('Zapatilla Runner')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Reponer CAL-002' })).toHaveAttribute(
       'href',
       '/admin/reposiciones/nueva?producto_id=p-critico'
     );
+  });
+
+  it('ActividadReciente muestra skeleton mientras carga y nada en error', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <ActividadReciente estado={CARGANDO} />
+      </MemoryRouter>
+    );
+    expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+
+    const { container: sinContenido } = render(
+      <MemoryRouter>
+        <ActividadReciente estado={ERROR} />
+      </MemoryRouter>
+    );
+    expect(sinContenido.textContent).toBe('');
   });
 
   it('muestra error con reintento', () => {
