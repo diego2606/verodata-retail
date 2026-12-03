@@ -526,6 +526,35 @@ export const pedidoConsultaService = {
       throw new MotivoRequeridoError();
     }
 
+    // HU022 CA03: la cancelación restituye el stock y registra el kardex en una
+    // única transacción (el servicio ya validó motivo y transición; el repositorio
+    // re-valida bajo FOR UPDATE para descartar carreras entre dos cancelaciones).
+    if (nuevoEstado === 'CANCELADO') {
+      const resultado = await pedidoRepository.cancelarYRestituir(
+        pedidoId,
+        actorUsuarioId,
+        motivo!.trim()
+      );
+      if (!resultado) {
+        throw new TransicionInvalidaError(detalle.estado, nuevoEstado);
+      }
+
+      // Decisión de negocio 5: correo al cliente por cada cambio de estado.
+      if (detalle.email_comprador) {
+        await correoService.notificarCambioEstado({
+          email: detalle.email_comprador,
+          codigo: detalle.codigo,
+          estado: 'CANCELADO',
+        });
+      }
+
+      return {
+        success: true,
+        message: `Pedido cancelado y stock restituido (${resultado.unidades_restituidas} unidad(es) de vuelta al inventario)`,
+        data: { codigo: resultado.codigo, estado: 'CANCELADO' },
+      };
+    }
+
     await pedidoRepository.actualizarEstado(pedidoId, nuevoEstado);
     await pedidoRepository.registrarEstadoFuera(
       pedidoId,

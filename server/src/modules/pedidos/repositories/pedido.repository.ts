@@ -166,6 +166,83 @@ export const pedidoRepository = {
     await client.query('DELETE FROM carrito_items WHERE carrito_id = $1', [carritoId]);
   },
 
+  /**
+   * HU022 CA03: cancela el pedido restituyendo el stock de cada ítem y
+   * registrando el movimiento de kardex `AJUSTE`, todo en UNA transacción.
+   * El `FOR UPDATE` serializa dos cancelaciones simultáneas (el stock nunca
+   * se restituye dos veces). Devuelve null si el pedido no existe o su estado
+   * actual ya no admite cancelación.
+   */
+  async cancelarYRestituir(
+    pedidoId: string,
+    actorId: string | null,
+    motivo: string
+  ): Promise<{ codigo: string; lineas_restituidas: number; unidades_restituidas: number } | null> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const cabecera = await client.query<{ estado: string; codigo: string }>(
+        `SELECT estado::text AS estado, codigo FROM pedidos WHERE id = $1 FOR UPDATE`,
+        [pedidoId]
+      );
+      const fila = cabecera.rows[0];
+      if (!fila || (fila.estado !== 'PENDIENTE' && fila.estado !== 'PAGADO')) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const items = await client.query<{ producto_id: string; cantidad: number }>(
+        `SELECT producto_id, cantidad FROM pedido_items WHERE pedido_id = $1 ORDER BY id ASC`,
+        [pedidoId]
+      );
+
+      let unidades = 0;
+      for (const item of items.rows) {
+        const stock = await client.query<{ stock_actual: number }>(
+          `UPDATE inventario
+              SET stock_actual = stock_actual + $2,
+                  actualizado_en = NOW()
+            WHERE producto_id = $1
+            RETURNING stock_actual`,
+          [item.producto_id, item.cantidad]
+        );
+        if ((stock.rowCount ?? 0) === 0) {
+          // SKU sin fila de inventario: no bloquea la cancelación del pedido.
+          continue;
+        }
+        await client.query(
+          `INSERT INTO movimientos_inventario
+              (producto_id, tipo, cantidad, stock_resultante, referencia_tipo, referencia_id, motivo, usuario_id)
+           VALUES ($1, 'AJUSTE', $2, $3, 'PEDIDO', $4, $5, $6)`,
+          [item.producto_id, item.cantidad, stock.rows[0].stock_actual, pedidoId, motivo, actorId]
+        );
+        unidades += item.cantidad;
+      }
+
+      await client.query(
+        `UPDATE pedidos SET estado = 'CANCELADO', actualizado_en = NOW() WHERE id = $1`,
+        [pedidoId]
+      );
+      await client.query(
+        `INSERT INTO pedidos_estados (pedido_id, estado, usuario_id, motivo) VALUES ($1, 'CANCELADO', $2, $3)`,
+        [pedidoId, actorId, motivo]
+      );
+
+      await client.query('COMMIT');
+      return {
+        codigo: fila.codigo,
+        lineas_restituidas: items.rows.length,
+        unidades_restituidas: unidades,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+
   /** Vacía el carrito del usuario (webhook: no creamos carritos nuevos aquí). */
   async limpiarCarritoDeUsuario(client: PoolClient, usuarioId: string): Promise<void> {
     await client.query(

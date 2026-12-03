@@ -11,7 +11,7 @@ import { pedidoRepository } from './pedido.repository';
 type Mock = ReturnType<typeof vi.fn>;
 
 const poolMock = pool as unknown as { query: Mock };
-const client = { query: vi.fn() } as unknown as PoolClient & { query: Mock };
+const client = { query: vi.fn(), release: vi.fn() } as unknown as PoolClient & { query: Mock; release: Mock };
 
 const PEDIDO_ID = '11111111-1111-1111-1111-111111111111';
 const PRODUCTO = '22222222-2222-2222-2222-222222222222';
@@ -92,8 +92,7 @@ describe('pedidoRepository.deducirStock (atómica, §4 de guidelines)', () => {
 });
 
 describe('pedidoRepository.marcarPagado (HU019 CA02)', () => {
-  it('actualiza estado PAGADO con la referencia de la pasarela', async () => {
-    client.query.mockResolvedValueOnce({ rows: [] });
+  it('actualiza estado PAGADO con la referencia de la pasarela', async () => {    client.query.mockResolvedValueOnce({ rows: [] });
 
     await pedidoRepository.marcarPagado(client, PEDIDO_ID, 'chr_test_1');
 
@@ -121,5 +120,115 @@ describe('pedidoRepository.limpiarCarrito / obtenerPreciosStock', () => {
     expect(sql).toContain('p.activo = TRUE');
     expect(valores[0]).toEqual([PRODUCTO]);
     expect(filas).toEqual([fila]);
+  });
+});
+
+describe('pedidoRepository.cancelarYRestituir (HU022 CA03)', () => {
+  const ACTOR = '44444444-4444-4444-4444-444444444444';
+
+  /** Cliente transaccional configurable para la cancelación. */
+  function simularCliente(opciones: { estado?: string | null; stockRowCount?: number } = {}): void {
+    const { estado = 'PAGADO', stockRowCount = 1 } = opciones;
+    (client.query as Mock).mockImplementation(async (sql: string) => {
+      if (sql.includes('FOR UPDATE')) {
+        return estado === null
+          ? { rows: [], rowCount: 0 }
+          : { rows: [{ estado, codigo: 'ORD-2026-ABC12' }], rowCount: 1 };
+      }
+      if (sql.includes('FROM pedido_items')) {
+        return { rows: [{ producto_id: PRODUCTO, cantidad: 3 }], rowCount: 1 };
+      }
+      if (sql.includes('UPDATE inventario')) {
+        return { rows: [{ stock_actual: 8 }], rowCount: stockRowCount };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+    poolMock.connect.mockResolvedValue(client as unknown as PoolClient);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('restaura el stock, registra el kardex AJUSTE y cancela en una transacción', async () => {
+    simularCliente();
+
+    const resultado = await pedidoRepository.cancelarYRestituir(
+      PEDIDO_ID,
+      ACTOR,
+      'El cliente desistió de la compra'
+    );
+
+    expect(resultado).toEqual({
+      codigo: 'ORD-2026-ABC12',
+      lineas_restituidas: 1,
+      unidades_restituidas: 3,
+    });
+    expect(client.query.mock.calls[0][0]).toBe('BEGIN');
+    const restore = client.query.mock.calls.filter(([sql]) => sql.includes('stock_actual + $2'))[0];
+    expect(restore?.[1]).toEqual([PRODUCTO, 3]);
+    const kardex = client.query.mock.calls.find(([sql]) => sql.includes("'AJUSTE'"));
+    expect(kardex?.[1]).toEqual([
+      PRODUCTO,
+      3,
+      8,
+      PEDIDO_ID,
+      'El cliente desistió de la compra',
+      ACTOR,
+    ]);
+    expect(client.query).toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('devuelve null si el pedido no existe (sin COMMIT)', async () => {
+    simularCliente({ estado: null });
+    expect(await pedidoRepository.cancelarYRestituir(PEDIDO_ID, ACTOR, 'motivo de cancelación')).toBeNull();
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(client.query).not.toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('devuelve null si el pedido ya está CANCELADO o EN_CAMINO (no admite cancelación)', async () => {
+    simularCliente({ estado: 'EN_CAMINO' });
+    expect(await pedidoRepository.cancelarYRestituir(PEDIDO_ID, ACTOR, 'motivo de cancelación')).toBeNull();
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+  });
+
+  it('continúa si un SKU no tiene fila de inventario pero sí cancela', async () => {
+    simularCliente({ stockRowCount: 0 });
+
+    const resultado = await pedidoRepository.cancelarYRestituir(
+      PEDIDO_ID,
+      ACTOR,
+      'motivo de cancelación'
+    );
+
+    expect(resultado).toEqual({
+      codigo: 'ORD-2026-ABC12',
+      lineas_restituidas: 1,
+      unidades_restituidas: 0,
+    });
+    expect(client.query).toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('revierte toda la transacción si falla una consulta', async () => {
+    simularCliente();
+    (client.query as Mock).mockImplementation(async (sql: string) => {
+      if (sql.includes('UPDATE pedidos SET estado =')) throw new Error('fallo al cancelar');
+      if (sql.includes('FOR UPDATE')) {
+        return { rows: [{ estado: 'PAGADO', codigo: 'ORD-2026-ABC12' }], rowCount: 1 };
+      }
+      if (sql.includes('FROM pedido_items')) {
+        return { rows: [{ producto_id: PRODUCTO, cantidad: 3 }], rowCount: 1 };
+      }
+      if (sql.includes('UPDATE inventario')) {
+        return { rows: [{ stock_actual: 8 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+
+    await expect(
+      pedidoRepository.cancelarYRestituir(PEDIDO_ID, ACTOR, 'motivo de cancelación')
+    ).rejects.toThrow('fallo al cancelar');
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(client.query).not.toHaveBeenCalledWith('COMMIT');
   });
 });

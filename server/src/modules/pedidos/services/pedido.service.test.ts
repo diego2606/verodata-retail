@@ -40,6 +40,7 @@ vi.mock('../repositories/pedido.repository', () => ({
     registrarEstado: vi.fn(),
     registrarEstadoFuera: vi.fn(),
     actualizarEstado: vi.fn(),
+    cancelarYRestituir: vi.fn(),
     listarEstados: vi.fn(),
     listarItemsDePedido: vi.fn(),
     listarPorUsuario: vi.fn(),
@@ -273,6 +274,44 @@ describe('pedidoConsultaService (HU022)', () => {
     await expect(
       pedidoConsultaService.cambiarEstado('admin-1', PEDIDO_ID, 'CANCELADO', 'corto')
     ).rejects.toThrow(MotivoRequeridoError);
+  });
+
+  it('cambiarEstado a CANCELADO restituye el stock en una transacción (HU022 CA03)', async () => {
+    repoMock.obtenerPorId.mockResolvedValue({ ...FILA, estado: 'PAGADO', email_comprador: 'a@b.com' });
+    repoMock.cancelarYRestituir.mockResolvedValue({
+      codigo: 'ORD-2026-ZZ01A',
+      lineas_restituidas: 2,
+      unidades_restituidas: 5,
+    });
+
+    const result = await pedidoConsultaService.cambiarEstado(
+      'admin-1',
+      PEDIDO_ID,
+      'CANCELADO',
+      'El cliente desistió de la compra'
+    );
+
+    expect(repoMock.cancelarYRestituir).toHaveBeenCalledWith(
+      PEDIDO_ID,
+      'admin-1',
+      'El cliente desistió de la compra'
+    );
+    expect(repoMock.actualizarEstado).not.toHaveBeenCalled();
+    expect(CORREO_MOCK.notificarCambioEstado).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'a@b.com', estado: 'CANCELADO' })
+    );
+    expect(result.message).toContain('stock restituido');
+    expect(result.message).toContain('5 unidad(es)');
+    expect(result.data.estado).toBe('CANCELADO');
+  });
+
+  it('cambiarEstado a CANCELADO falla si el repositorio detecta carrera (ya no es cancelable)', async () => {
+    repoMock.obtenerPorId.mockResolvedValue({ ...FILA, estado: 'PAGADO', email_comprador: 'a@b.com' });
+    repoMock.cancelarYRestituir.mockResolvedValue(null);
+    await expect(
+      pedidoConsultaService.cambiarEstado('admin-1', PEDIDO_ID, 'CANCELADO', 'motivo suficientemente largo')
+    ).rejects.toThrow(TransicionInvalidaError);
+    expect(CORREO_MOCK.notificarCambioEstado).not.toHaveBeenCalled();
   });
 
   it('cambiarEstado falla si el pedido no existe', async () => {
