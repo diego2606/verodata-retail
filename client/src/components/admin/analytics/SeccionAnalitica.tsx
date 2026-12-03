@@ -33,7 +33,7 @@ const ETIQUETAS_ESTADO: Record<string, string> = {
 };
 
 const COLORES_ESTADO: Record<string, string> = {
-  PENDIENTE: '#b2b2b2',
+  PENDIENTE: '#707070',
   PAGADO: '#1a7f5a',
   EN_CAMINO: '#4ade80',
   ENTREGADO: '#24b47e',
@@ -347,49 +347,55 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
 
         <div className="rounded-sm border border-hairline bg-canvas p-md">
           <TituloBloque>Pedidos por estado</TituloBloque>
-          <div className="relative mt-md h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={data.pedidos_por_estado}
-                  dataKey="cantidad"
-                  nameKey="estado"
-                  innerRadius="55%"
-                  outerRadius="85%"
-                  paddingAngle={2}
-                  stroke="#ffffff"
-                >
-                  {data.pedidos_por_estado.map((entrada) => (
-                    <Cell key={entrada.estado} fill={COLORES_ESTADO[entrada.estado] ?? '#b2b2b2'} />
-                  ))}
-                </Pie>
-                <Tooltip content={<TooltipEstados />} />
-              </PieChart>
-            </ResponsiveContainer>
-            {/* Número central de la dona (diseño) */}
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <p className="font-mono text-2xl font-semibold text-ink">
-                {data.pedidos_por_estado.reduce((suma, e) => suma + e.cantidad, 0)}
-              </p>
-              <p className="text-[11px] text-ink-mute">pedidos</p>
+          <div className="mt-md flex items-center gap-lg">
+            <div className="relative shrink-0" style={{ width: 156, height: 156 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={data.pedidos_por_estado}
+                    dataKey="cantidad"
+                    nameKey="estado"
+                    innerRadius="55%"
+                    outerRadius="85%"
+                    paddingAngle={2}
+                    stroke="#ffffff"
+                  >
+                    {data.pedidos_por_estado.map((entrada) => (
+                      <Cell key={entrada.estado} fill={COLORES_ESTADO[entrada.estado] ?? '#707070'} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<TooltipEstados />} />
+                </PieChart>
+              </ResponsiveContainer>
+              {/* Número central de la dona (diseño) */}
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <p className="font-mono text-2xl font-medium text-ink">
+                  {data.pedidos_por_estado.reduce((suma, e) => suma + e.cantidad, 0)}
+                </p>
+                <p className="text-[11px] text-ink-mute">pedidos</p>
+              </div>
             </div>
+            {/* Leyenda por volumen, al lado de la dona (diseño) */}
+            <ul className="flex min-w-0 flex-1 flex-col gap-sm">
+              {[...data.pedidos_por_estado]
+                .sort((a, b) => b.cantidad - a.cantidad)
+                .map((entrada) => (
+                  <li key={entrada.estado} className="flex items-center gap-sm text-[13px]">
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: COLORES_ESTADO[entrada.estado] ?? '#707070' }}
+                      aria-hidden="true"
+                    />
+                    <span className="flex-1 truncate text-ink">{ETIQUETAS_ESTADO[entrada.estado] ?? entrada.estado}</span>
+                    <span className="shrink-0 font-mono text-ink">{entrada.cantidad}</span>
+                  </li>
+                ))}
+            </ul>
           </div>
-          <ul className="mt-sm flex flex-col gap-xxs">
-            {[...data.pedidos_por_estado]
-              .sort((a, b) => b.cantidad - a.cantidad)
-              .map((entrada) => (
-                <li key={entrada.estado} className="flex items-center gap-xs text-xs text-ink-mute">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: COLORES_ESTADO[entrada.estado] ?? '#b2b2b2' }}
-                    aria-hidden="true"
-                  />
-                  <span className="text-ink-secondary">{ETIQUETAS_ESTADO[entrada.estado] ?? entrada.estado}</span>
-                  <span className="ml-auto font-mono">{entrada.cantidad}</span>
-                </li>
-              ))}
-          </ul>
-          <p className="mt-xxs text-[11px] text-ink-mute">Estados ordenados por volumen.</p>
+          <div className="mt-md flex flex-col gap-1">
+            <p className="text-[11px] text-ink-mute">Estados ordenados por volumen.</p>
+            <p className="text-[11px] text-ink-mute">Distribución ilustrativa del rango.</p>
+          </div>
         </div>
       </div>
 
