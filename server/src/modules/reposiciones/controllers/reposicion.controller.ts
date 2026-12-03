@@ -3,7 +3,10 @@ import { reposicionService } from '../services/reposicion.service';
 import {
   cancelarReposicionSchema,
   crearReposicionSchema,
+  devolverReposicionSchema,
+  facturaReposicionSchema,
   listarReposicionesQuerySchema,
+  recibirReposicionSchema,
   reposicionIdParamSchema,
 } from '../schemas/reposicion.schemas';
 import { ApiFailure } from '../../../shared/types/api.types';
@@ -26,6 +29,13 @@ function statusDeNegocio(code: string): number {
     return 404;
   }
   if (code === 'ORDEN_NO_PENDIENTE' || code === 'PRODUCTO_SIN_INVENTARIO') return 409;
+  if (
+    code === 'CANTIDAD_RECIBIDA_INVALIDA' ||
+    code === 'CANTIDAD_DEVUELTA_INVALIDA' ||
+    code === 'STOCK_INSUFICIENTE_DEVOLUCION'
+  ) {
+    return 409;
+  }
   return 400;
 }
 
@@ -89,7 +99,13 @@ export const reposicionController = {
         res.status(400).json(validationError(params.error.flatten().fieldErrors));
         return;
       }
-      const result = await reposicionService.recibir(params.data.id, req.user?.id_usuario ?? null);
+      // Body opcional: sin él se recibe el faltante completo (recepción total).
+      const parsed = recibirReposicionSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json(validationError(parsed.error.flatten().fieldErrors));
+        return;
+      }
+      const result = await reposicionService.recibir(params.data.id, req.user?.id_usuario ?? null, parsed.data);
       if (!result.success) {
         res.status(statusDeNegocio(result.error.code)).json(result);
         return;
@@ -97,6 +113,56 @@ export const reposicionController = {
       res.status(200).json(result);
     } catch (error) {
       console.error('[ReposicionController] recibir error:', error);
+      res.status(500).json(internalError());
+    }
+  },
+
+  /** Deuda 3: devolución de mercadería al proveedor. */
+  async devolver(req: Request, res: Response): Promise<void> {
+    try {
+      const params = reposicionIdParamSchema.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json(validationError(params.error.flatten().fieldErrors));
+        return;
+      }
+      const parsed = devolverReposicionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json(validationError(parsed.error.flatten().fieldErrors));
+        return;
+      }
+      const result = await reposicionService.devolver(params.data.id, req.user?.id_usuario ?? null, parsed.data);
+      if (!result.success) {
+        res.status(statusDeNegocio(result.error.code)).json(result);
+        return;
+      }
+      res.status(200).json(result);
+    } catch (error) {
+      console.error('[ReposicionController] devolver error:', error);
+      res.status(500).json(internalError());
+    }
+  },
+
+  /** Deuda 4: adjunta o corrige la factura del proveedor. */
+  async factura(req: Request, res: Response): Promise<void> {
+    try {
+      const params = reposicionIdParamSchema.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json(validationError(params.error.flatten().fieldErrors));
+        return;
+      }
+      const parsed = facturaReposicionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json(validationError(parsed.error.flatten().fieldErrors));
+        return;
+      }
+      const result = await reposicionService.actualizarFactura(params.data.id, parsed.data);
+      if (!result.success) {
+        res.status(statusDeNegocio(result.error.code)).json(result);
+        return;
+      }
+      res.status(200).json(result);
+    } catch (error) {
+      console.error('[ReposicionController] factura error:', error);
       res.status(500).json(internalError());
     }
   },

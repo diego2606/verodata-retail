@@ -155,6 +155,7 @@ describe('NuevaReposicionPage (HU036 CA02/CA10)', () => {
         proveedor_id: PROVEEDOR.id,
         fecha_estimada_arribo: null,
         notas: null,
+        igv_incluido: true,
         detalles: [{ producto_id: PRODUCTO.id, costo_unitario: 12.5, cantidad_pedida: 4 }],
       });
     });

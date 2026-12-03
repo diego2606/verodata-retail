@@ -2,10 +2,13 @@ import { apiClient, type ApiResponse } from './apiClient';
 import type {
   CrearProveedorPayload,
   CrearReposicionPayload,
+  DevolverReposicionPayload,
+  FacturaReposicionPayload,
   FiltrosReposiciones,
   PaginaReposiciones,
   ProveedorItem,
   RecepcionResultado,
+  RecibirReposicionPayload,
   ReposicionDetalle,
   ReposicionItem,
 } from '../types/reposicion.types';
@@ -37,8 +40,16 @@ export const reposicionesApi = {
   crear: (payload: CrearReposicionPayload): Promise<ApiResponse<ReposicionDetalle>> =>
     apiClient.post<ReposicionDetalle>('/api/v1/reposiciones', payload),
 
-  recibir: (id: string): Promise<ApiResponse<RecepcionResultado>> =>
-    apiClient.patch<RecepcionResultado>(`/api/v1/reposiciones/${id}/recibir`, {}),
+  recibir: (id: string, payload: RecibirReposicionPayload = {}): Promise<ApiResponse<RecepcionResultado>> =>
+    apiClient.patch<RecepcionResultado>(`/api/v1/reposiciones/${id}/recibir`, payload),
+
+  /** Deuda 3: devolución de mercadería al proveedor. */
+  devolver: (id: string, payload: DevolverReposicionPayload): Promise<ApiResponse<RecepcionResultado>> =>
+    apiClient.patch<RecepcionResultado>(`/api/v1/reposiciones/${id}/devolver`, payload),
+
+  /** Deuda 4: adjunta o corrige la factura del proveedor. */
+  actualizarFactura: (id: string, payload: FacturaReposicionPayload): Promise<ApiResponse<ReposicionItem>> =>
+    apiClient.patch<ReposicionItem>(`/api/v1/reposiciones/${id}/factura`, payload),
 
   cancelar: (id: string, motivo: string | null): Promise<ApiResponse<ReposicionItem>> =>
     apiClient.patch<ReposicionItem>(`/api/v1/reposiciones/${id}/cancelar`, { motivo }),

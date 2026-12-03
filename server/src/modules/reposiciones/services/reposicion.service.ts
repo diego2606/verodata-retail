@@ -2,6 +2,7 @@ import { ApiFailure, ApiResponse } from '../../../shared/types/api.types';
 import {
   DetallePreparado,
   DetalleReposicionRow,
+  LineaRecibida,
   ReposicionRow,
   ResumenRecepcion,
   reposicionRepository,
@@ -10,13 +11,22 @@ import { proveedorRepository } from '../../proveedores/repositories/proveedor.re
 import {
   CancelarReposicionInput,
   CrearReposicionInput,
+  DevolverReposicionInput,
+  FacturaReposicionInput,
   ListarReposicionesQuery,
+  RecibirReposicionInput,
 } from '../schemas/reposicion.schemas';
 import {
+  CantidadDevueltaInvalidaError,
+  CantidadRecibidaInvalidaError,
   OrdenNoEncontradaError,
   OrdenNoPendienteError,
   ProductoSinInventarioError,
+  StockInsuficienteDevolucionError,
 } from './reposicion.errors';
+
+/** Tasa de IGV peruana (deuda 1): constante de negocio, no configurable. */
+const TASA_IGV = 1.18;
 
 function fallo(code: string, message: string, details: unknown = null): ApiFailure {
   return { success: false, error: { code, message, details } };
@@ -32,13 +42,27 @@ function limpiarTexto(valor: string | null | undefined): string | null {
   return t ? t : null;
 }
 
+/**
+ * Deuda 1: desglose de IGV del costo cotizado por línea.
+ * `igv_incluido = TRUE`  → costo_base = costo_unitario / 1.18; igv = resto.
+ * `igv_incluido = FALSE` → el precio no lleva IGV desglosable (base = precio).
+ */
+function desglosarIgv(
+  costoUnitario: number,
+  igvIncluido: boolean
+): { costo_base: number | null; igv: number | null } {
+  if (!igvIncluido) return { costo_base: redondear(costoUnitario), igv: null };
+  const base = redondear(costoUnitario / TASA_IGV);
+  return { costo_base: base, igv: redondear(costoUnitario - base) };
+}
+
 export interface OrdenConDetalle extends ReposicionRow {
   detalles: DetalleReposicionRow[];
 }
 
 export interface RecepcionResultado extends ResumenRecepcion {
   id: string;
-  estado: 'RECIBIDO';
+  estado: 'PARCIAL' | 'RECIBIDO';
 }
 
 export interface PaginaReposiciones {
@@ -90,6 +114,7 @@ export const reposicionService = {
     const detalles: DetallePreparado[] = input.detalles.map((linea) => ({
       producto_id: linea.producto_id,
       costo_unitario: linea.costo_unitario,
+      ...desglosarIgv(linea.costo_unitario, input.igv_incluido),
       cantidad_pedida: linea.cantidad_pedida,
     }));
     const costoTotal = redondear(
@@ -101,6 +126,7 @@ export const reposicionService = {
       proveedor_id: input.proveedor_id,
       fecha_estimada_arribo: input.fecha_estimada_arribo ?? null,
       notas: limpiarTexto(input.notas),
+      igv_incluido: input.igv_incluido,
       costo_total: costoTotal,
       unidades_totales: unidadesTotales,
       usuario_id: usuarioId,
@@ -117,35 +143,91 @@ export const reposicionService = {
     };
   },
 
-  /** Recepción atómica: suma stock y registra kardex (HU036 CA04/CA05/CA06). */
-  async recibir(id: string, usuarioId: string | null): Promise<ApiResponse<RecepcionResultado>> {
+  /** Recepción atómica, total o parcial: suma stock y registra kardex (HU036 + deuda 2). */
+  async recibir(
+    id: string,
+    usuarioId: string | null,
+    input: RecibirReposicionInput = { lineas: undefined }
+  ): Promise<ApiResponse<RecepcionResultado>> {
     try {
-      const resumen = await reposicionRepository.recibir(id, usuarioId);
+      const resumen = await reposicionRepository.recibir(
+        id,
+        usuarioId,
+        input.lineas === undefined ? undefined : input.lineas
+      );
       return {
         success: true,
-        message: `Recepción confirmada: ${resumen.unidades_ingresadas} unidad(es) sumadas al stock de la tienda`,
-        data: { id, estado: 'RECIBIDO', ...resumen },
+        message:
+          resumen.estado === 'RECIBIDO'
+            ? `Recepción confirmada: ${resumen.unidades_ingresadas} unidad(es) sumadas al stock de la tienda`
+            : `Recepción parcial: ${resumen.unidades_ingresadas} unidad(es); la orden queda PARCIAL`,
+        data: { id, ...resumen },
       };
     } catch (error) {
-      if (error instanceof OrdenNoEncontradaError) {
-        return fallo('ORDEN_NOT_FOUND', 'La orden de reposición no existe');
-      }
-      if (error instanceof OrdenNoPendienteError) {
+      const mapeado = mapearErrorRecepcion(error);
+      if (mapeado) return mapeado;
+      throw error;
+    }
+  },
+
+  /** Deuda 3: devolución de mercadería al proveedor (resta stock + kardex). */
+  async devolver(
+    id: string,
+    usuarioId: string | null,
+    input: DevolverReposicionInput
+  ): Promise<ApiResponse<RecepcionResultado>> {
+    try {
+      const lineas: LineaRecibida[] = input.lineas.map((l) => ({
+        producto_id: l.producto_id,
+        cantidad: l.cantidad,
+      }));
+      const resumen = await reposicionRepository.devolver(
+        id,
+        usuarioId,
+        lineas,
+        input.motivo.trim()
+      );
+      return {
+        success: true,
+        message: `Devolución registrada: ${resumen.unidades_ingresadas} unidad(es) restadas del stock`,
+        data: { id, ...resumen },
+      };
+    } catch (error) {
+      const mapeado = mapearErrorRecepcion(error);
+      if (mapeado) return mapeado;
+      if (error instanceof CantidadDevueltaInvalidaError) {
         return fallo(
-          'ORDEN_NO_PENDIENTE',
-          `La orden está en estado ${error.estado} y ya no puede recibirse`,
-          { estado: error.estado }
+          'CANTIDAD_DEVUELTA_INVALIDA',
+          error.message,
+          { producto_id: error.productoId, cantidad_disponible: error.disponible }
         );
       }
-      if (error instanceof ProductoSinInventarioError) {
+      if (error instanceof StockInsuficienteDevolucionError) {
         return fallo(
-          'PRODUCTO_SIN_INVENTARIO',
-          'Uno de los productos de la orden no tiene registro de inventario',
+          'STOCK_INSUFICIENTE_DEVOLUCION',
+          error.message,
           { producto_id: error.productoId }
         );
       }
       throw error;
     }
+  },
+
+  /** Deuda 4: adjunta o corrige la factura del proveedor. */
+  async actualizarFactura(
+    id: string,
+    input: FacturaReposicionInput
+  ): Promise<ApiResponse<ReposicionRow>> {
+    const orden = await reposicionRepository.obtenerPorId(id);
+    if (!orden) return fallo('ORDEN_NOT_FOUND', 'La orden de reposición no existe');
+
+    const numero = input.factura_numero !== undefined ? limpiarTexto(input.factura_numero) : orden.factura_numero;
+    const url = input.factura_url !== undefined ? limpiarTexto(input.factura_url) : orden.factura_url;
+
+    const actualizada = await reposicionRepository.actualizarFactura(id, numero, url);
+    if (!actualizada) return fallo('ORDEN_NOT_FOUND', 'La orden de reposición no existe');
+
+    return { success: true, message: 'Factura actualizada correctamente', data: actualizada };
   },
 
   /** Cancela una orden PENDIENTE sin tocar el stock (HU036 CA09). */
@@ -173,3 +255,32 @@ export const reposicionService = {
     return { success: true, message: 'Orden cancelada correctamente', data: actualizada };
   },
 };
+
+/** Mapea los errores de dominio compartidos entre recibir y devolver. */
+function mapearErrorRecepcion(error: unknown): ApiResponse<RecepcionResultado> | null {
+  if (error instanceof OrdenNoEncontradaError) {
+    return fallo('ORDEN_NOT_FOUND', 'La orden de reposición no existe');
+  }
+  if (error instanceof OrdenNoPendienteError) {
+    return fallo(
+      'ORDEN_NO_PENDIENTE',
+      `La orden está en estado ${error.estado} y no admite esta operación`,
+      { estado: error.estado }
+    );
+  }
+  if (error instanceof ProductoSinInventarioError) {
+    return fallo(
+      'PRODUCTO_SIN_INVENTARIO',
+      'Uno de los productos de la orden no tiene registro de inventario',
+      { producto_id: error.productoId }
+    );
+  }
+  if (error instanceof CantidadRecibidaInvalidaError) {
+    return fallo(
+      'CANTIDAD_RECIBIDA_INVALIDA',
+      error.message,
+      { producto_id: error.productoId, faltante: error.faltante }
+    );
+  }
+  return null;
+}

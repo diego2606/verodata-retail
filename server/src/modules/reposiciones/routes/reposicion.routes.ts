@@ -11,6 +11,8 @@ router.get('/', reposicionController.listar);
 router.post('/', reposicionController.crear);
 router.get('/:id', reposicionController.obtener);
 router.patch('/:id/recibir', reposicionController.recibir);
+router.patch('/:id/devolver', reposicionController.devolver);
+router.patch('/:id/factura', reposicionController.factura);
 router.patch('/:id/cancelar', reposicionController.cancelar);
 
 export default router;

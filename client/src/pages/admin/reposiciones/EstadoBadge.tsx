@@ -4,18 +4,21 @@ import type { EstadoReposicion } from '../../../types/reposicion.types';
 
 const ESTILOS: Record<EstadoReposicion, string> = {
   PENDIENTE: 'border-retail-orange/40 bg-retail-orange/10 text-ink',
+  PARCIAL: 'border-[#b45309]/40 bg-[#FEF3C7]/10 text-[#b45309]',
   RECIBIDO: 'border-primary/40 bg-primary/10 text-primary-ink',
   CANCELADO: 'border-retail-red/40 bg-retail-red/5 text-ink',
 };
 
 const PUNTO: Record<EstadoReposicion, string> = {
   PENDIENTE: 'bg-retail-orange',
+  PARCIAL: 'bg-[#b45309]',
   RECIBIDO: 'bg-primary',
   CANCELADO: 'bg-retail-red',
 };
 
 const ETIQUETAS: Record<EstadoReposicion, string> = {
   PENDIENTE: 'Pendiente',
+  PARCIAL: 'Parcial',
   RECIBIDO: 'Recibido',
   CANCELADO: 'Cancelado',
 };

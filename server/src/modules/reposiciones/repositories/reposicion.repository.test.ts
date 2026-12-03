@@ -13,6 +13,9 @@ import {
   OrdenNoEncontradaError,
   OrdenNoPendienteError,
   ProductoSinInventarioError,
+  CantidadRecibidaInvalidaError,
+  CantidadDevueltaInvalidaError,
+  StockInsuficienteDevolucionError,
 } from '../services/reposicion.errors';
 import type { ListarReposicionesQuery } from '../schemas/reposicion.schemas';
 
@@ -35,6 +38,9 @@ const ordenRow: ReposicionRow = {
   fecha_emision: new Date('2026-10-01T10:00:00Z'),
   fecha_estimada_arribo: '2026-10-15',
   notas: null,
+  igv_incluido: true,
+  factura_numero: null,
+  factura_url: null,
   costo_total: 125.5,
   unidades_totales: 10,
   usuario_id: null,
@@ -48,20 +54,49 @@ function filtros(overrides: Partial<ListarReposicionesQuery> = {}): ListarReposi
   return { page: 1, limit: 20, ...overrides } as ListarReposicionesQuery;
 }
 
-/** Cliente transaccional configurable para `recibir`. */
-function simularCliente(opciones: { estado?: string | null; stockRowCount?: number } = {}): void {
-  const { estado = 'PENDIENTE', stockRowCount = 1 } = opciones;
+/**
+ * Cliente transaccional configurable para recibir/devolver.
+ * `faltantePorProducto` define cuántas unidades quedan por recibir de cada SKU.
+ */
+function simularCliente(
+  opciones: {
+    estado?: string | null;
+    stockRowCount?: number;
+    stockInsuficiente?: boolean;
+    faltanteRestante?: string;
+    detalle?: Array<{ producto_id: string; cantidad_pedida?: number; cantidad_recibida?: number; cantidad_devuelta?: number }>;
+  } = {}
+): void {
+  const {
+    estado = 'PENDIENTE',
+    stockRowCount = 1,
+    stockInsuficiente = false,
+    faltanteRestante = '0',
+    detalle = [
+      { producto_id: SKU_A, cantidad_pedida: 3, cantidad_recibida: 0, cantidad_devuelta: 0 },
+      { producto_id: SKU_B, cantidad_pedida: 2, cantidad_recibida: 0, cantidad_devuelta: 0 },
+    ],
+  } = opciones;
   clientQuery.mockImplementation(async (sql: string) => {
     if (sql.includes('FOR UPDATE')) {
       return estado === null ? { rows: [], rowCount: 0 } : { rows: [{ estado }], rowCount: 1 };
     }
     if (sql.includes('FROM detalle_reposicion') && sql.includes('ORDER BY producto_id')) {
-      return { rows: [{ producto_id: SKU_A, cantidad_pedida: 3 }, { producto_id: SKU_B, cantidad_pedida: 2 }], rowCount: 2 };
+      return { rows: detalle, rowCount: detalle.length };
+    }
+    if (sql.includes('FROM detalle_reposicion') && sql.includes('SUM(cantidad_pedida - cantidad_recibida)')) {
+      return { rows: [{ faltante: faltanteRestante }], rowCount: 1 };
+    }
+    if (sql.includes('FROM detalle_reposicion')) {
+      // SELECT de devolución (sin ORDER BY): recibida/devuelta por línea.
+      return { rows: detalle, rowCount: detalle.length };
     }
     if (sql.includes('UPDATE inventario')) {
-      return { rows: [{ stock_actual: 42 }], rowCount: stockRowCount };
+      if (stockRowCount === 0) return { rows: [], rowCount: 0 };
+      if (stockInsuficiente) return { rows: [], rowCount: 0 };
+      return { rows: [{ stock_actual: 42 }], rowCount: 1 };
     }
-    return { rows: [], rowCount: 0 };
+    return { rows: [], rowCount: 1 };
   });
 }
 
@@ -73,7 +108,7 @@ beforeEach(() => {
 });
 
 describe('reposicionRepository.listar (HU036 CA07)', () => {
-  it('paginа y devuelve el total del conteo', async () => {
+  it('pagina y devuelve el total del conteo', async () => {
     poolMock.query
       .mockResolvedValueOnce({ rows: [ordenRow], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [{ total: '7' }], rowCount: 1 });
@@ -93,15 +128,15 @@ describe('reposicionRepository.listar (HU036 CA07)', () => {
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [{ total: '0' }], rowCount: 1 });
 
-    await reposicionRepository.listar(filtros({ estado: 'RECIBIDO', proveedor_id: SKU_A }));
+    await reposicionRepository.listar(filtros({ estado: 'PARCIAL', proveedor_id: SKU_A }));
 
     const [sqlPagina, valoresPagina] = poolMock.query.mock.calls[0];
     const [sqlConteo, valoresConteo] = poolMock.query.mock.calls[1];
     expect(sqlPagina).toContain('o.estado = $1::estado_reposicion_enum');
     expect(sqlPagina).toContain('o.proveedor_id = $2');
-    expect(valoresPagina).toEqual(['RECIBIDO', SKU_A, 20, 0]);
+    expect(valoresPagina).toEqual(['PARCIAL', SKU_A, 20, 0]);
     expect(sqlConteo).toContain('COUNT(*)');
-    expect(valoresConteo).toEqual(['RECIBIDO', SKU_A]);
+    expect(valoresConteo).toEqual(['PARCIAL', SKU_A]);
   });
 });
 
@@ -114,10 +149,14 @@ describe('reposicionRepository — lecturas', () => {
     expect(await reposicionRepository.obtenerPorId(ORDEN_ID)).toBeNull();
   });
 
-  it('lista el detalle con el SKU y el nombre del producto', async () => {
+  it('lista el detalle con el SKU, el nombre del producto y el desglose de IGV', async () => {
     poolMock.query.mockResolvedValue({ rows: [{ id: 'd1', sku: 'ZAP-NEG-42' }], rowCount: 1 });
     const lineas = await reposicionRepository.listarDetalle(ORDEN_ID);
     expect(lineas).toHaveLength(1);
+    const sql = poolMock.query.mock.calls[0][0] as string;
+    expect(sql).toContain('costo_base');
+    expect(sql).toContain('cantidad_recibida');
+    expect(sql).toContain('cantidad_devuelta');
     expect(poolMock.query.mock.calls[0][1]).toEqual([ORDEN_ID]);
   });
 
@@ -128,8 +167,8 @@ describe('reposicionRepository — lecturas', () => {
   });
 });
 
-describe('reposicionRepository.crear (HU036 CA02)', () => {
-  it('inserta cabecera y detalle dentro de la transacción', async () => {
+describe('reposicionRepository.crear (HU036 CA02 + deuda 1: IGV)', () => {
+  it('inserta cabecera (con igv_incluido) y detalle (con desglose) en la transacción', async () => {
     clientQuery.mockImplementation(async (sql: string) => {
       if (sql.includes('INSERT INTO ordenes_reposicion')) {
         return { rows: [{ id: ORDEN_ID }], rowCount: 1 };
@@ -141,21 +180,23 @@ describe('reposicionRepository.crear (HU036 CA02)', () => {
       proveedor_id: ordenRow.proveedor_id,
       fecha_estimada_arribo: '2026-10-15',
       notas: 'reponer',
+      igv_incluido: true,
       costo_total: 125.5,
       unidades_totales: 10,
       usuario_id: null,
       detalles: [
-        { producto_id: SKU_A, costo_unitario: 10, cantidad_pedida: 3 },
-        { producto_id: SKU_B, costo_unitario: 47.75, cantidad_pedida: 2 },
+        { producto_id: SKU_A, costo_unitario: 10, costo_base: 8.47, igv: 1.53, cantidad_pedida: 3 },
+        { producto_id: SKU_B, costo_unitario: 47.75, costo_base: 40.47, igv: 7.28, cantidad_pedida: 2 },
       ],
     });
 
     expect(id).toBe(ORDEN_ID);
     expect(clientQuery.mock.calls[0][0]).toBe('BEGIN');
     const insertCabecera = clientQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO ordenes_reposicion'));
-    expect(insertCabecera?.[1]).toEqual([ordenRow.proveedor_id, '2026-10-15', 'reponer', 125.5, 10, null]);
+    expect(insertCabecera?.[1]).toEqual([ordenRow.proveedor_id, '2026-10-15', 'reponer', true, 125.5, 10, null]);
     const insertsDetalle = clientQuery.mock.calls.filter(([sql]) => sql.includes('INSERT INTO detalle_reposicion'));
     expect(insertsDetalle).toHaveLength(2);
+    expect(insertsDetalle[0][1]).toEqual([ORDEN_ID, SKU_A, 10, 8.47, 1.53, 3]);
     expect(clientQuery).toHaveBeenCalledWith('COMMIT');
     expect(clientRelease).toHaveBeenCalledTimes(1);
   });
@@ -171,10 +212,11 @@ describe('reposicionRepository.crear (HU036 CA02)', () => {
         proveedor_id: ordenRow.proveedor_id,
         fecha_estimada_arribo: null,
         notas: null,
+        igv_incluido: false,
         costo_total: 0,
         unidades_totales: 1,
         usuario_id: null,
-        detalles: [{ producto_id: SKU_A, costo_unitario: 1, cantidad_pedida: 1 }],
+        detalles: [{ producto_id: SKU_A, costo_unitario: 1, costo_base: 1, igv: null, cantidad_pedida: 1 }],
       })
     ).rejects.toThrow('fallo detalle');
 
@@ -183,13 +225,13 @@ describe('reposicionRepository.crear (HU036 CA02)', () => {
   });
 });
 
-describe('reposicionRepository.recibir (HU036 CA05/CA06)', () => {
+describe('reposicionRepository.recibir (HU036 CA05/CA06 + deuda 2)', () => {
   const usuario = '44444444-4444-4444-4444-444444444444';
 
-  it('suma el stock de cada línea y registra el movimiento de kardex', async () => {
+  it('recepción completa: suma el stock, registra kardex y pasa a RECIBIDO', async () => {
     const resumen = await reposicionRepository.recibir(ORDEN_ID, usuario);
 
-    expect(resumen).toEqual({ lineas_actualizadas: 2, unidades_ingresadas: 5 });
+    expect(resumen).toEqual({ lineas_actualizadas: 2, unidades_ingresadas: 5, estado: 'RECIBIDO' });
     expect(clientQuery.mock.calls[0][0]).toBe('BEGIN');
     expect(clientQuery.mock.calls[1][0]).toContain('FOR UPDATE');
     expect(clientQuery.mock.calls[1][1]).toEqual([ORDEN_ID]);
@@ -202,11 +244,60 @@ describe('reposicionRepository.recibir (HU036 CA05/CA06)', () => {
     expect(movimientos).toHaveLength(2);
     expect(movimientos[0][1]).toEqual([SKU_A, 3, 42, ORDEN_ID, usuario]);
 
-    const cambioEstado = clientQuery.mock.calls.find(([sql]) => sql.includes("estado = 'RECIBIDO'"));
-    expect(cambioEstado?.[1]).toEqual([ORDEN_ID]);
+    const updatesLinea = clientQuery.mock.calls.filter(([sql]) => sql.includes('SET cantidad_recibida'));
+    expect(updatesLinea).toHaveLength(2);
+
+    const cambioEstado = clientQuery.mock.calls.find(([sql]) => sql.includes('SET estado = $2::estado_reposicion_enum'));
+    expect(cambioEstado?.[1]).toEqual([ORDEN_ID, 'RECIBIDO']);
 
     expect(clientQuery).toHaveBeenCalledWith('COMMIT');
     expect(clientRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('recepción parcial: recibe solo las líneas pedidas y queda PARCIAL', async () => {
+    simularCliente({ faltanteRestante: '2' });
+
+    const resumen = await reposicionRepository.recibir(ORDEN_ID, usuario, [
+      { producto_id: SKU_A, cantidad: 2 },
+    ]);
+
+    expect(resumen).toEqual({ lineas_actualizadas: 1, unidades_ingresadas: 2, estado: 'PARCIAL' });
+    const updatesStock = clientQuery.mock.calls.filter(([sql]) => sql.includes('UPDATE inventario'));
+    expect(updatesStock).toHaveLength(1);
+    expect(updatesStock[0][1]).toEqual([SKU_A, 2]);
+    const cambioEstado = clientQuery.mock.calls.find(([sql]) => sql.includes('SET estado = $2::estado_reposicion_enum'));
+    expect(cambioEstado?.[1]).toEqual([ORDEN_ID, 'PARCIAL']);
+  });
+
+  it('continúa una orden PARCIAL hasta completarla', async () => {
+    simularCliente({
+      estado: 'PARCIAL',
+      detalle: [
+        { producto_id: SKU_A, cantidad_pedida: 3, cantidad_recibida: 2, cantidad_devuelta: 0 },
+        { producto_id: SKU_B, cantidad_pedida: 2, cantidad_recibida: 2, cantidad_devuelta: 0 },
+      ],
+    });
+
+    const resumen = await reposicionRepository.recibir(ORDEN_ID, usuario);
+
+    expect(resumen).toEqual({ lineas_actualizadas: 1, unidades_ingresadas: 1, estado: 'RECIBIDO' });
+    expect(clientQuery.mock.calls.filter(([sql]) => sql.includes('UPDATE inventario'))[0][1]).toEqual([SKU_A, 1]);
+  });
+
+  it('rechaza una cantidad mayor al faltante', async () => {
+    simularCliente({
+      detalle: [{ producto_id: SKU_A, cantidad_pedida: 3, cantidad_recibida: 2, cantidad_devuelta: 0 }],
+    });
+    await expect(
+      reposicionRepository.recibir(ORDEN_ID, usuario, [{ producto_id: SKU_A, cantidad: 5 }])
+    ).rejects.toBeInstanceOf(CantidadRecibidaInvalidaError);
+    expect(clientQuery).toHaveBeenCalledWith('ROLLBACK');
+  });
+
+  it('rechaza una línea que no pertenece a la orden', async () => {
+    await expect(
+      reposicionRepository.recibir(ORDEN_ID, usuario, [{ producto_id: '99999999-9999-9999-9999-999999999999', cantidad: 1 }])
+    ).rejects.toBeInstanceOf(CantidadRecibidaInvalidaError);
   });
 
   it('lanza OrdenNoEncontradaError y revierte si la orden no existe', async () => {
@@ -226,6 +317,81 @@ describe('reposicionRepository.recibir (HU036 CA05/CA06)', () => {
     simularCliente({ stockRowCount: 0 });
     await expect(reposicionRepository.recibir(ORDEN_ID, null)).rejects.toBeInstanceOf(ProductoSinInventarioError);
     expect(clientQuery).toHaveBeenCalledWith('ROLLBACK');
+  });
+});
+
+describe('reposicionRepository.devolver (deuda 3)', () => {
+  const usuario = '44444444-4444-4444-4444-444444444444';
+
+  it('resta stock, registra SALIDA_DEVOLUCION con motivo e incrementa cantidad_devuelta', async () => {
+    simularCliente({
+      estado: 'RECIBIDO',
+      detalle: [{ producto_id: SKU_A, cantidad_pedida: 3, cantidad_recibida: 3, cantidad_devuelta: 0 }],
+    });
+
+    const resumen = await reposicionRepository.devolver(
+      ORDEN_ID,
+      usuario,
+      [{ producto_id: SKU_A, cantidad: 2 }],
+      'Unidades dañadas en tránsito'
+    );
+
+    expect(resumen).toEqual({ lineas_actualizadas: 1, unidades_ingresadas: 2, estado: 'RECIBIDO' });
+    const deduction = clientQuery.mock.calls.filter(([sql]) => sql.includes('stock_actual - $2'))[0];
+    expect(deduction?.[1]).toEqual([SKU_A, 2]);
+    const movimiento = clientQuery.mock.calls.find(([sql]) => sql.includes("'SALIDA_DEVOLUCION'"));
+    expect(movimiento?.[1]).toEqual([SKU_A, 2, 42, ORDEN_ID, 'Unidades dañadas en tránsito', usuario]);
+    const updateLinea = clientQuery.mock.calls.find(([sql]) => sql.includes('SET cantidad_devuelta'));
+    expect(updateLinea?.[1]).toEqual([ORDEN_ID, 2, SKU_A]);
+    expect(clientQuery).toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('rechaza devolver más de lo recibido y pendiente de devolución', async () => {
+    simularCliente({
+      estado: 'RECIBIDO',
+      detalle: [{ producto_id: SKU_A, cantidad_pedida: 3, cantidad_recibida: 3, cantidad_devuelta: 2 }],
+    });
+    await expect(
+      reposicionRepository.devolver(ORDEN_ID, usuario, [{ producto_id: SKU_A, cantidad: 2 }], 'motivo de prueba largo')
+    ).rejects.toBeInstanceOf(CantidadDevueltaInvalidaError);
+    expect(clientQuery).toHaveBeenCalledWith('ROLLBACK');
+  });
+
+  it('rechaza la devolución si el stock del SKU no alcanza', async () => {
+    simularCliente({
+      estado: 'RECIBIDO',
+      detalle: [{ producto_id: SKU_A, cantidad_pedida: 3, cantidad_recibida: 3, cantidad_devuelta: 0 }],
+      stockInsuficiente: true,
+    });
+    await expect(
+      reposicionRepository.devolver(ORDEN_ID, usuario, [{ producto_id: SKU_A, cantidad: 1 }], 'motivo de prueba largo')
+    ).rejects.toBeInstanceOf(StockInsuficienteDevolucionError);
+    expect(clientQuery).toHaveBeenCalledWith('ROLLBACK');
+  });
+
+  it('no admite devoluciones en órdenes PENDIENTE o CANCELADO', async () => {
+    simularCliente({ estado: 'PENDIENTE' });
+    await expect(
+      reposicionRepository.devolver(ORDEN_ID, usuario, [{ producto_id: SKU_A, cantidad: 1 }], 'motivo de prueba largo')
+    ).rejects.toBeInstanceOf(OrdenNoPendienteError);
+  });
+});
+
+describe('reposicionRepository.actualizarFactura (deuda 4)', () => {
+  it('actualiza número y URL y devuelve la orden actualizada', async () => {
+    poolMock.query
+      .mockResolvedValueOnce({ rows: [{ id: ORDEN_ID }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ ...ordenRow, factura_numero: 'F001-123' }], rowCount: 1 });
+
+    const orden = await reposicionRepository.actualizarFactura(ORDEN_ID, 'F001-123', 'https://storage/f001-123.pdf');
+
+    expect(orden?.factura_numero).toBe('F001-123');
+    expect(poolMock.query.mock.calls[0][1]).toEqual([ORDEN_ID, 'F001-123', 'https://storage/f001-123.pdf']);
+  });
+
+  it('devuelve null si la orden no existe', async () => {
+    poolMock.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    expect(await reposicionRepository.actualizarFactura(ORDEN_ID, null, null)).toBeNull();
   });
 });
 

@@ -146,7 +146,7 @@ describe('reposicionController.recibir', () => {
     const { res, status } = mockRes();
     await reposicionController.recibir(mockReq({ params: { id: ORDEN_ID }, user: { id_usuario: 'u1' } }), res);
     expect(status).toHaveBeenCalledWith(200);
-    expect(svc.recibir).toHaveBeenCalledWith(ORDEN_ID, 'u1');
+    expect(svc.recibir).toHaveBeenCalledWith(ORDEN_ID, 'u1', {});
   });
 
   it('responde 409 si la orden ya no está PENDIENTE', async () => {

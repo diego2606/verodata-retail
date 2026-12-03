@@ -9,7 +9,7 @@ import { apiClient } from '../../../lib/apiClient';
 import { reposicionesApi } from '../../../lib/reposicionesApi';
 import type { CrearReposicionPayload, LineaDraft, ProveedorItem } from '../../../types/reposicion.types';
 import type { ProductoItem } from '../../../types/product.types';
-import { aNumero, calcularTotales, subtotalLinea } from './totales';
+import { aNumero, calcularTotales, redondear, subtotalLinea } from './totales';
 import { lineasReducer, validarLineas } from './lineasReducer';
 import { formatearMonto } from './formato';
 
@@ -106,6 +106,8 @@ export function NuevaReposicionPage(): React.ReactElement {
   const [proveedorId, setProveedorId] = useState('');
   const [fecha, setFecha] = useState('');
   const [notas, setNotas] = useState('');
+  /** Deuda 1: el proveedor cotiza sus precios con IGV (18%) incluido. */
+  const [igvIncluido, setIgvIncluido] = useState(true);
   const [lineas, dispatch] = useReducer(lineasReducer, []);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +176,7 @@ export function NuevaReposicionPage(): React.ReactElement {
       proveedor_id: proveedorId,
       fecha_estimada_arribo: fecha || null,
       notas: notas.trim() || null,
+      igv_incluido: igvIncluido,
       detalles: lineas.map((linea) => ({
         producto_id: linea.producto_id,
         costo_unitario: aNumero(linea.costo_unitario),
@@ -195,7 +198,7 @@ export function NuevaReposicionPage(): React.ReactElement {
     } finally {
       setGuardando(false);
     }
-  }, [proveedorId, fecha, notas, lineas, navigate]);
+  }, [proveedorId, fecha, notas, igvIncluido, lineas, navigate]);
 
   const volver = useCallback((): void => {
     void navigate('/admin/reposiciones');
@@ -309,6 +312,33 @@ export function NuevaReposicionPage(): React.ReactElement {
                   rows={2}
                 />
               </div>
+              {/* Deuda 1: tratamiento del IGV del costo cotizado */}
+              <div className="sm:col-span-2 lg:col-span-4">
+                <span className={labelClass}>Tratamiento del IGV</span>
+                <div className="flex items-center gap-md">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={igvIncluido}
+                    onClick={() => setIgvIncluido((v) => !v)}
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                      igvIncluido ? 'bg-primary' : 'bg-hairline-strong'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-canvas shadow transition-transform ${
+                        igvIncluido ? 'translate-x-4' : 'translate-x-0.5'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <p className="text-xs text-ink-secondary">
+                    {igvIncluido
+                      ? 'El proveedor cotiza con IGV (18%) incluido: se desglosa base + IGV por línea.'
+                      : 'El precio cotizado no lleva IGV desglosable (exonerado o pagado aparte).'}
+                  </p>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -377,6 +407,14 @@ export function NuevaReposicionPage(): React.ReactElement {
                 <dt className="text-ink-mute">Unidades</dt>
                 <dd className="font-mono tabular-nums text-ink">{totales.unidades}</dd>
               </div>
+              {igvIncluido && totales.costoTotal > 0 && (
+                <div className="flex items-center justify-between">
+                  <dt className="text-ink-mute">de ello IGV (18%)</dt>
+                  <dd className="font-mono tabular-nums text-ink">
+                    {formatearMonto(redondear(totales.costoTotal - totales.costoTotal / 1.18))}
+                  </dd>
+                </div>
+              )}
               <div className="flex items-center justify-between border-t border-hairline pt-sm">
                 <dt className="font-medium text-ink">Costo total</dt>
                 <dd className="font-mono text-heading-md tabular-nums text-ink">

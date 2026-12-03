@@ -27,3 +27,27 @@ export class ProductoSinInventarioError extends Error {
     this.name = 'ProductoSinInventarioError';
   }
 }
+
+/** Deuda 2: la línea a recibir no pertenece a la orden o excede el faltante. */
+export class CantidadRecibidaInvalidaError extends Error {
+  constructor(readonly productoId: string, readonly faltante: number) {
+    super('La cantidad a recibir excede el faltante de la línea');
+    this.name = 'CantidadRecibidaInvalidaError';
+  }
+}
+
+/** Deuda 3: la línea a devolver no pertenece a la orden o excede lo recibido. */
+export class CantidadDevueltaInvalidaError extends Error {
+  constructor(readonly productoId: string, readonly disponible: number) {
+    super('La cantidad a devolver excede lo recibido y pendiente de devolución');
+    this.name = 'CantidadDevueltaInvalidaError';
+  }
+}
+
+/** Deuda 3: el stock del SKU no alcanza para restar la devolución. */
+export class StockInsuficienteDevolucionError extends Error {
+  constructor(readonly productoId: string, readonly stock: number) {
+    super('El stock del SKU no alcanza para registrar la devolución');
+    this.name = 'StockInsuficienteDevolucionError';
+  }
+}
