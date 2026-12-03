@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Layers, Package, Warehouse, Users, type LucideIcon } from 'lucide-react';
+import { cn } from '../../lib/utils';
 import { apiClient } from '../../lib/apiClient';
 import { useApiData } from '../../lib/useApiData';
 import { useAuth } from '../../context/AuthContext';
@@ -11,16 +12,15 @@ import type { DashboardAnalytics } from '../../types/analytics.types';
 function StatCardSkeleton(): React.ReactElement {
   return (
     <div
-      className="bg-canvas border border-hairline rounded-sm p-lg"
+      className="bg-canvas border border-hairline rounded-sm p-md flex items-center gap-md"
       aria-busy="true"
       aria-label="Cargando estadística"
     >
-      <div className="flex items-start justify-between mb-md">
-        <div className="w-8 h-8 rounded-xs bg-hairline-cool animate-pulse" />
-        <div className="w-16 h-3 rounded-full bg-hairline-cool animate-pulse" />
+      <div className="w-6 h-6 rounded-xs bg-hairline-cool animate-pulse shrink-0" />
+      <div className="flex flex-col gap-1">
+        <div className="w-14 h-4 rounded-sm bg-hairline-cool animate-pulse" />
+        <div className="w-24 h-3 rounded-full bg-hairline-cool animate-pulse" />
       </div>
-      <div className="w-20 h-6 rounded-sm bg-hairline-cool animate-pulse mb-xs" />
-      <div className="w-28 h-2 rounded-full bg-hairline-cool animate-pulse" />
     </div>
   );
 }
@@ -32,6 +32,8 @@ interface StatCard {
   value: string;
   sublabel: string;
   icon: LucideIcon;
+  /** Semáforo: la card se tiñe de ámbar (ej. Stock bajo, diseño). */
+  alerta?: boolean;
 }
 
 interface SystemStatus {
@@ -88,6 +90,7 @@ export function DashboardPage(): React.ReactElement {
       value: status ? String(status.productosStockBajo) : '—',
       sublabel: 'productos con alerta',
       icon: Warehouse,
+      alerta: (status?.productosStockBajo ?? 0) > 0,
     },
     {
       label: 'Colaboradores',
@@ -133,18 +136,26 @@ export function DashboardPage(): React.ReactElement {
                 return (
                   <div
                     key={card.label}
-                    className="bg-canvas border border-hairline rounded-sm p-lg hover:border-hairline-strong transition-colors duration-150"
+                    className="bg-canvas border border-hairline rounded-sm p-md flex items-center gap-md hover:border-hairline-strong transition-colors duration-150"
                   >
-                    <div className="flex items-start justify-between mb-md">
-                      <div className="w-8 h-8 rounded-xs bg-canvas-soft border border-hairline flex items-center justify-center">
-                        <Icon size={15} className="text-ink-mute" aria-hidden="true" />
-                      </div>
-                      <span className="text-xs font-mono text-ink-mute">{card.sublabel}</span>
+                    {/* Ícono 24×24 al lado del valor (diseño); ámbar si es alerta */}
+                    <Icon
+                      size={24}
+                      strokeWidth={1.4}
+                      className={cn('shrink-0', card.alerta ? 'text-[#b45309]' : 'text-ink')}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          'text-[18px] font-medium leading-tight tabular-nums',
+                          card.alerta ? 'text-[#b45309]' : 'text-ink'
+                        )}
+                      >
+                        {card.value}
+                      </p>
+                      <p className="mt-0.5 text-[13px] text-ink-mute">{card.label}</p>
                     </div>
-                    <p className="text-display-md font-medium text-ink leading-none mb-xs tabular-nums">
-                      {card.value}
-                    </p>
-                    <p className="text-xs text-ink-mute">{card.label}</p>
                   </div>
                 );
               })}
