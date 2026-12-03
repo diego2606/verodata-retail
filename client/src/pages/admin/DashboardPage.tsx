@@ -101,22 +101,18 @@ export function DashboardPage(): React.ReactElement {
   ];
 
   return (
-    <div>
-
-      {/* Bienvenida */}
-      <div className="mb-xxl">
-        <div className="flex items-start justify-between gap-md">
-          <div>
-            <h1 className="text-heading-lg font-medium text-ink">
-              Bienvenido, <span className="font-mono">{usuario?.email ?? '—'}</span>
-            </h1>
-            <p className="mt-xs text-sm text-ink-mute">Panel de control de VeroData Retail.</p>
-          </div>
-          <span className="shrink-0 font-mono text-xs bg-hairline-cool text-ink-mute px-xs py-xxs rounded-xs">
-            {usuario?.rol}
-          </span>
+    <div className="flex flex-col gap-xxl">
+      {/* Bienvenida compacta (diseño: email mono + subtítulo, badge de rol) */}
+      <div className="flex items-center justify-between gap-md">
+        <div className="flex flex-col gap-xs">
+          <p className="font-mono text-[13px] leading-[18px] text-ink">
+            Bienvenido, {usuario?.email ?? '—'}
+          </p>
+          <p className="text-[13px] text-ink-mute">Panel de control de VeroData Retail.</p>
         </div>
-        <div className="mt-md h-px bg-hairline" />
+        <span className="shrink-0 rounded-full bg-hairline-cool px-sm py-xxs text-[11px] text-ink-mute">
+          {usuario?.rol}
+        </span>
       </div>
 
       {/* Sección analítica: el pulso del negocio (diseño) */}
@@ -128,7 +124,7 @@ export function DashboardPage(): React.ReactElement {
           Tu operación, de un vistazo
         </h2>
 
-        <div className="grid grid-cols-2 gap-md sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-lg sm:grid-cols-4">
           {isLoading
             ? Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />)
             : statCards.map(card => {
@@ -136,7 +132,7 @@ export function DashboardPage(): React.ReactElement {
                 return (
                   <div
                     key={card.label}
-                    className="bg-canvas border border-hairline rounded-sm p-md flex items-center gap-md hover:border-hairline-strong transition-colors duration-150"
+                    className="flex items-center gap-lg rounded-sm border border-hairline bg-canvas p-lg hover:border-hairline-strong transition-colors duration-150"
                   >
                     {/* Ícono 24×24 al lado del valor (diseño); ámbar si es alerta */}
                     <Icon
@@ -145,7 +141,7 @@ export function DashboardPage(): React.ReactElement {
                       className={cn('shrink-0', card.alerta ? 'text-[#b45309]' : 'text-ink')}
                       aria-hidden="true"
                     />
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 flex-col gap-xs">
                       <p
                         className={cn(
                           'text-[18px] font-medium leading-tight tabular-nums',
@@ -154,7 +150,7 @@ export function DashboardPage(): React.ReactElement {
                       >
                         {card.value}
                       </p>
-                      <p className="mt-0.5 text-[13px] text-ink-mute">{card.label}</p>
+                      <p className="text-[13px] text-ink-mute">{card.label}</p>
                     </div>
                   </div>
                 );

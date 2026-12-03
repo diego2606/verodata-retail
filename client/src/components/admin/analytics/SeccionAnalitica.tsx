@@ -100,22 +100,22 @@ function KpiCard({
   return (
     <div
       className={cn(
-        'rounded-sm border bg-canvas p-md',
+        'flex flex-col gap-md rounded-sm border bg-canvas p-lg',
         alerta ? 'border-[#dc2626]/40' : 'border-hairline'
       )}
     >
       <p className="text-xs font-medium text-ink-mute">{label}</p>
-      <p className={cn('mt-xs font-mono text-2xl font-semibold', alerta ? 'text-[#dc2626]' : 'text-ink')}>
+      <p className={cn('font-mono text-2xl font-semibold', alerta ? 'text-[#dc2626]' : 'text-ink')}>
         {valor}
       </p>
       {delta ? (
         <p
-          className={cn('mt-xxs text-[11px] font-medium', delta.positivo ? 'text-[#1a7f5a]' : 'text-[#dc2626]')}
+          className={cn('text-[11px] font-medium', delta.positivo ? 'text-[#1a7f5a]' : 'text-[#dc2626]')}
         >
           {delta.texto}
         </p>
       ) : (
-        <p className="mt-xxs text-[11px] text-ink-mute">{sublabel}</p>
+        <p className="text-[11px] text-ink-mute">{sublabel}</p>
       )}
     </div>
   );
@@ -124,19 +124,19 @@ function KpiCard({
 /** Skeleton que calca la estructura de la sección analítica. */
 function SkeletonAnalitica(): React.ReactElement {
   return (
-    <div className="flex animate-pulse flex-col gap-md" aria-hidden="true">
-      <div className="grid grid-cols-2 gap-md sm:grid-cols-4">
+    <div className="flex animate-pulse flex-col gap-xl" aria-hidden="true">
+      <div className="grid grid-cols-2 gap-lg sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-sm border border-hairline bg-canvas" />
+          <div key={i} className="h-[129px] rounded-sm border border-hairline bg-canvas" />
         ))}
       </div>
-      <div className="grid gap-md lg:grid-cols-3">
-        <div className="h-72 rounded-sm border border-hairline bg-canvas lg:col-span-2" />
-        <div className="h-72 rounded-sm border border-hairline bg-canvas" />
+      <div className="grid gap-xl lg:grid-cols-3">
+        <div className="h-[374px] rounded-sm border border-hairline bg-canvas lg:col-span-2" />
+        <div className="h-[374px] rounded-sm border border-hairline bg-canvas" />
       </div>
-      <div className="grid gap-md lg:grid-cols-2">
-        <div className="h-56 rounded-sm border border-hairline bg-canvas" />
-        <div className="h-56 rounded-sm border border-hairline bg-canvas" />
+      <div className="grid gap-xl lg:grid-cols-2">
+        <div className="h-[471px] rounded-sm border border-hairline bg-canvas" />
+        <div className="h-[471px] rounded-sm border border-hairline bg-canvas" />
       </div>
     </div>
   );
@@ -207,8 +207,8 @@ export function SeccionAnalitica({ estado, rango, onRango, onReintentar }: Secci
   const periodo = `${fechaCorta(inicio)} – ${fechaCorta(hoy)} ${hoy.getFullYear()} · Comparado con los ${rango} días`;
 
   return (
-    <section aria-label="Métricas comerciales" className="mt-xxl">
-      <div className="mb-lg flex flex-wrap items-end justify-between gap-sm">
+    <section aria-label="Métricas comerciales" className="flex flex-col gap-xl">
+      <div className="flex flex-wrap items-end justify-between gap-sm">
         <div>
           <h2 className="text-display-md font-medium text-ink">El pulso de tu negocio</h2>
           <p className="mt-xxs text-[13px] text-ink-mute">{periodo}</p>
@@ -269,9 +269,9 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
   const hoySerie = data.ventas_por_dia[data.ventas_por_dia.length - 1];
 
   return (
-    <div className="flex flex-col gap-md">
+    <div className="flex flex-col gap-xl">
       {/* KPIs con deltas (diseño) */}
-      <div className="grid grid-cols-2 gap-md sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-lg sm:grid-cols-4">
         <KpiCard
           label="Ventas de hoy"
           valor={formatearPrecio(kpis.ventas_hoy)}
@@ -298,15 +298,15 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
         />
       </div>
 
-      {/* Ventas por día + distribución por estado */}      <div className="grid gap-md lg:grid-cols-3">
-        <div className="rounded-sm border border-hairline bg-canvas p-md lg:col-span-2">
+      {/* Ventas por día + distribución por estado */}      <div className="grid gap-xl lg:grid-cols-3">
+        <div className="flex flex-col gap-lg rounded-sm border border-hairline bg-canvas p-xl lg:col-span-2">
           <div className="flex items-start justify-between gap-md">
             <TituloBloque subtitulo={`${data.rango_dias} días · Ventas confirmadas`}>
               Ingresos por día
             </TituloBloque>
             <p className="text-[22px] font-medium leading-tight text-ink">{formatearPrecio(totalRango)}</p>
           </div>
-          <div className="mt-md h-64">
+          <div className="h-[214px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.ventas_por_dia} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#ededed" vertical={false} />
@@ -335,7 +335,7 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
             </ResponsiveContainer>
           </div>
           {hoySerie && (
-            <div className="mt-sm flex items-center gap-sm">
+            <div className="flex items-center gap-sm">
               <span className="rounded-full bg-[#ecfdf5] px-sm py-xxs text-[11px] text-[#1a7f5a]">HOY</span>
               <p className="font-mono text-xs text-ink">
                 {hoySerie.fecha} · {formatearPrecio(hoySerie.ingresos)} · {hoySerie.pedidos} pedidos
@@ -344,9 +344,9 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
           )}
         </div>
 
-        <div className="rounded-sm border border-hairline bg-canvas p-md">
+        <div className="flex flex-col gap-lg rounded-sm border border-hairline bg-canvas p-xl">
           <TituloBloque>Pedidos por estado</TituloBloque>
-          <div className="mt-md flex items-center gap-lg">
+          <div className="flex items-center gap-xl">
             <div className="relative shrink-0" style={{ width: 156, height: 156 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -375,7 +375,7 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
               </div>
             </div>
             {/* Leyenda por volumen, al lado de la dona (diseño) */}
-            <ul className="flex min-w-0 flex-1 flex-col gap-sm">
+            <ul className="flex min-w-0 flex-1 flex-col gap-md">
               {[...data.pedidos_por_estado]
                 .sort((a, b) => b.cantidad - a.cantidad)
                 .map((entrada) => (
@@ -391,7 +391,7 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
                 ))}
             </ul>
           </div>
-          <div className="mt-md flex flex-col gap-1">
+          <div className="flex flex-col gap-sm">
             <p className="text-[11px] text-ink-mute">Estados ordenados por volumen.</p>
             <p className="text-[11px] text-ink-mute">Distribución ilustrativa del rango.</p>
           </div>
@@ -419,9 +419,9 @@ export function ActividadReciente({
 }): React.ReactElement | null {
   if (estado.status === 'loading') {
     return (
-      <div className="grid animate-pulse gap-md lg:grid-cols-2" aria-hidden="true">
-        <div className="h-56 rounded-sm border border-hairline bg-canvas" />
-        <div className="h-56 rounded-sm border border-hairline bg-canvas" />
+      <div className="grid animate-pulse gap-xl lg:grid-cols-2" aria-hidden="true">
+        <div className="h-[471px] rounded-sm border border-hairline bg-canvas" />
+        <div className="h-[471px] rounded-sm border border-hairline bg-canvas" />
       </div>
     );
   }
@@ -432,8 +432,8 @@ export function ActividadReciente({
 
   const data = estado.data;
   return (
-    <div className="grid gap-md lg:grid-cols-2">
-      <div className="rounded-sm border border-hairline bg-canvas p-md">
+    <div className="grid gap-xl lg:grid-cols-2">
+      <div className="flex flex-col gap-lg rounded-sm border border-hairline bg-canvas p-xl">
         <div className="flex items-center justify-between gap-sm">
           <TituloBloque>Top productos</TituloBloque>
           <Link to="/admin/products" className="text-[13px] text-primary-ink hover:underline">
@@ -441,12 +441,12 @@ export function ActividadReciente({
           </Link>
         </div>
         {/* Cabecera de columnas (diseño) */}
-        <div className="mt-md flex items-center gap-sm text-[11px] uppercase tracking-wide text-ink-mute">
+        <div className="flex items-center gap-sm text-[11px] uppercase tracking-wide text-ink-mute">
           <span className="min-w-0 flex-1 truncate">Producto / SKU</span>
           <span className="w-11 shrink-0">Ud.</span>
           <span className="w-[106px] shrink-0 text-right">Ingresos</span>
         </div>
-        <ul className="mt-xs flex flex-col">
+        <ul className="mt-lg flex flex-col">
           {data.top_productos.length === 0 && (
             <li className="py-md text-center text-xs text-ink-mute">
               Aún no hay ventas registradas en el rango.
@@ -457,7 +457,7 @@ export function ActividadReciente({
             return (
               <li
                 key={producto.sku}
-                className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
+                className="flex min-h-[56px] items-center gap-md border-b border-hairline-cool py-sm last:border-b-0"
               >
                 {/* Miniatura 40×40 radio 6 (diseño) */}
                 <img
@@ -467,7 +467,7 @@ export function ActividadReciente({
                   loading="lazy"
                 />
                 {/* Nombre y SKU (columna del diseño) */}
-                <span className="flex min-w-0 flex-1 flex-col gap-xxs">
+                <span className="flex min-w-0 flex-1 flex-col gap-xs">
                   <span className="truncate text-[13px] font-medium text-ink" title={producto.nombre}>
                     {producto.nombre}
                   </span>
@@ -500,16 +500,16 @@ export function ActividadReciente({
           )}
         </div>
         {data.stock_critico.length === 0 ? (
-          <p className="mt-md text-xs text-ink-mute">
+          <p className="mt-lg text-xs text-ink-mute">
             Ningún producto activo está en o bajo su stock mínimo. 👍
           </p>
         ) : (
           <>
-            <ul className="mt-md flex flex-col">
+            <ul className="flex flex-col">
               {data.stock_critico.map((producto) => (
                 <li
                   key={producto.producto_id}
-                  className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
+                  className="flex min-h-[56px] items-center gap-md border-b border-hairline-cool py-sm last:border-b-0"
                 >
                   <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
                     {producto.nombre}
@@ -536,7 +536,7 @@ export function ActividadReciente({
                 </li>
               ))}
             </ul>
-            <Link to="/admin/inventory" className="mt-md inline-block text-xs text-primary-ink hover:underline">
+            <Link to="/admin/inventory" className="mt-lg inline-block text-xs text-primary-ink hover:underline">
               Ver las {data.stock_critico.length} alertas →
             </Link>
           </>
