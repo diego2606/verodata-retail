@@ -242,7 +242,9 @@ describe('StorefrontHomePage', () => {
     stubHome('error');
     renderHome();
 
-    expect(await screen.findByText('No pudimos cargar la información')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No pudimos cargar la información', undefined, { timeout: 4000 })
+    ).toBeInTheDocument();
 
     const antes = fetchMock.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));

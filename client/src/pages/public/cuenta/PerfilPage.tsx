@@ -6,6 +6,7 @@ import {
   ChevronRight,
   LogOut,
   MapPin,
+  Package,
   Pencil,
   Plus,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { MisPedidos } from '../../../components/storefront/MisPedidos';
 import { cn, CONTENEDOR_TIENDA } from '../../../lib/utils';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
@@ -64,7 +66,7 @@ const SELECT_STORE =
 
 const TIPOS: TipoDocumento[] = ['DNI', 'PASAPORTE', 'CARNET_EXTRANJERIA'];
 
-type SeccionKey = 'datos' | 'direcciones' | 'seguridad';
+type SeccionKey = 'datos' | 'direcciones' | 'seguridad' | 'pedidos';
 
 interface SeccionDef {
   key: SeccionKey;
@@ -75,6 +77,7 @@ interface SeccionDef {
 const SECCIONES: SeccionDef[] = [
   { key: 'datos', label: 'Datos personales', icon: User },
   { key: 'direcciones', label: 'Direcciones', icon: MapPin },
+  { key: 'pedidos', label: 'Mis pedidos', icon: Package },
   { key: 'seguridad', label: 'Configurar mi cuenta', icon: ShieldCheck },
 ];
 
@@ -839,6 +842,7 @@ export function PerfilPage(): React.ReactElement {
               )}
               {seccion === 'direcciones' && <SeccionDirecciones />}
               {seccion === 'seguridad' && <SeccionSeguridad />}
+              {seccion === 'pedidos' && <MisPedidos />}
             </>
           )}
           </div>

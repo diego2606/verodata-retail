@@ -23,6 +23,9 @@ export function construirQueryCatalogo(filtros: FiltrosCatalogo): string {
   if (filtros.categoria_id) params.set('categoria_id', String(filtros.categoria_id));
   if (filtros.precio_min !== undefined) params.set('precio_min', String(filtros.precio_min));
   if (filtros.precio_max !== undefined) params.set('precio_max', String(filtros.precio_max));
+  if (filtros.orden && filtros.orden !== 'novedades') params.set('orden', filtros.orden);
+  if (filtros.solo_ofertas) params.set('solo_ofertas', 'true');
+  if (filtros.con_stock) params.set('con_stock', 'true');
   if (filtros.pagina) params.set('pagina', String(filtros.pagina));
   if (filtros.limite) params.set('limite', String(filtros.limite));
   const query = params.toString();

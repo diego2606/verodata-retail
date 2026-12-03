@@ -6,6 +6,7 @@ import { Select, type SelectOption } from '../../components/ui/Select';
 import { Button } from '../../components/ui/Button';
 import { apiClient } from '../../lib/apiClient';
 import { AdjustStockModal } from '../../components/inventory/AdjustStockModal';
+import { KardexTab } from '../../components/inventory/KardexTab';
 import type { AlertaStockItem, ProductoItem } from '../../types/product.types';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -216,6 +217,7 @@ interface ToastState {
 }
 
 export function InventoryPage(): React.ReactElement {
+  const [pestana, setPestana] = useState<'stock' | 'kardex'>('stock');
   const [productos, setProductos] = useState<ProductoItem[]>([]);
   const [alertas, setAlertas] = useState<AlertaStockItem[]>([]);
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
@@ -315,11 +317,39 @@ export function InventoryPage(): React.ReactElement {
         <div>
           <h1 className="text-heading-lg font-medium text-ink">Inventario</h1>
           <p className="mt-xs text-sm text-ink-mute">
-            Existencias físicas por SKU y alertas de reposición.
+            Existencias físicas por SKU, alertas de reposición y kardex de movimientos.
           </p>
         </div>
       </div>
 
+      {/* Pestañas: Stock actual / Kardex (HU023 CA05) */}
+      <div className="mb-lg flex gap-md border-b border-hairline" role="tablist" aria-label="Vistas de inventario">
+        {(
+          [
+            { id: 'stock' as const, label: 'Stock actual' },
+            { id: 'kardex' as const, label: 'Movimientos' },
+          ]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={pestana === tab.id}
+            onClick={() => setPestana(tab.id)}
+            className={cn(
+              '-mb-px border-b-2 px-sm py-xs text-sm font-medium transition-colors',
+              pestana === tab.id
+                ? 'border-primary text-ink'
+                : 'border-transparent text-ink-mute hover:text-ink'
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {pestana === 'stock' ? (
+        <>
       {/* Resumen */}
       <div className="mb-lg grid grid-cols-1 gap-sm sm:grid-cols-3">
         <StatCard label="SKUs monitoreados" value={productos.length} icon={Package} tone="neutral" />
@@ -381,8 +411,12 @@ export function InventoryPage(): React.ReactElement {
           {filtrados.length === 1 ? '' : 's'}.
         </p>
       )}
+        </>
+      ) : (
+        <KardexTab />
+      )}
 
-      {adjusting && (
+      {pestana === 'stock' && adjusting && (
         <AdjustStockModal
           producto={adjusting}
           onClose={() => setAdjusting(null)}

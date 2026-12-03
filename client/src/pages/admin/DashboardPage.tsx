@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Layers, Package, Warehouse, Users, type LucideIcon } from 'lucide-react';
-import { cn } from '../../lib/utils';
-import { buttonClasses } from '../../components/ui/Button';
 import { apiClient } from '../../lib/apiClient';
+import { useApiData } from '../../lib/useApiData';
 import { useAuth } from '../../context/AuthContext';
+import { SeccionAnalitica, type RangoDias } from '../../components/admin/analytics/SeccionAnalitica';
+import type { DashboardAnalytics } from '../../types/analytics.types';
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
@@ -44,10 +45,16 @@ interface SystemStatus {
 
 export function DashboardPage(): React.ReactElement {
   const { usuario } = useAuth();
-  const [isLoading, setIsLoading] = useState(true);
+  const [rango, setRango] = useState<RangoDias>(7);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [status, setStatus] = useState<SystemStatus | null>(null);
 
-  useEffect(() => {
+  // Métricas comerciales: el cambio de rango re-consulta automáticamente.
+  const analitica = useApiData<DashboardAnalytics>(
+    `/api/v1/analytics/dashboard?dias=${rango}`
+  );
+
+  React.useEffect(() => {
     let active = true;
     apiClient
       .get<SystemStatus>('/api/v1/status')
@@ -141,32 +148,8 @@ export function DashboardPage(): React.ReactElement {
         </div>
       </section>
 
-      {/* Estado vacío — accesos rápidos */}
-      <section className="mt-xxl" aria-label="Accesos rápidos">
-        <h2 className="text-sm font-medium text-ink mb-lg">
-          Accesos rápidos
-        </h2>
-
-        <div
-          className={cn(
-            'border border-dashed border-hairline-strong rounded-sm p-xxl',
-            'flex flex-col items-center justify-center text-center gap-md'
-          )}
-        >
-          <div className="w-10 h-10 rounded-sm bg-canvas-soft border border-hairline flex items-center justify-center" aria-hidden="true">
-            <Package size={18} className="text-ink-faint" />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-ink">Sin actividad reciente</p>
-            <p className="text-xs text-ink-mute mt-xs max-w-xs">
-              Agrega productos al catálogo o gestiona pedidos para ver actividad aquí.
-            </p>
-          </div>
-          <a href="/admin/products" className={buttonClasses('primary', 'sm')}>
-            Ir al catálogo
-          </a>
-        </div>
-      </section>
+      {/* Métricas comerciales (módulo analítico) */}
+      <SeccionAnalitica estado={analitica.estado} rango={rango} onRango={setRango} onReintentar={analitica.recargar} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { BarraDepartamentos } from '../../components/storefront/BarraDepartament
 import { HeroTemporada } from '../../components/storefront/HeroTemporada';
 import { BandaEditorial } from '../../components/storefront/BandaEditorial';
 import { ConfianzaTienda } from '../../components/storefront/ConfianzaTienda';
+import { FranjaFinanciacion } from '../../components/storefront/FranjaFinanciacion';
 import { EncabezadoSeccion, SeccionPortada } from '../../components/storefront/SeccionPortada';
 import { EstadoError } from '../../components/storefront/Estados';
 import type { BannerPublico, HomeData, ProductoPublico } from '../../types/storefront.types';
@@ -39,6 +40,8 @@ export function StorefrontHomePage(): React.ReactElement {
 
       <HeroTemporada banners={data.banners.hero} />
 
+      <FranjaFinanciacion />
+
       <BarraDepartamentos categorias={data.categorias} />
 
       {data.destacados.length > 0 && (
@@ -57,6 +60,7 @@ export function StorefrontHomePage(): React.ReactElement {
           titulo="Ofertas de la semana"
           descripcion="Descuentos vigentes por tiempo limitado."
           acento="oferta"
+          verMasHref="/catalogo?solo_ofertas=true"
           productos={data.ofertas}
         />
       )}
@@ -108,6 +112,7 @@ interface VitrinaProps {
   titulo: string;
   descripcion?: string;
   acento?: 'oferta' | 'neutro';
+  verMasHref?: string;
   productos: ProductoPublico[];
 }
 
@@ -117,6 +122,7 @@ function Vitrina({
   titulo,
   descripcion,
   acento = 'neutro',
+  verMasHref,
   productos,
 }: VitrinaProps): React.ReactElement {
   return (
@@ -125,6 +131,7 @@ function Vitrina({
         sobretitulo={sobretitulo}
         titulo={titulo}
         descripcion={descripcion}
+        verMasHref={verMasHref ?? '/catalogo'}
         acento={acento}
       />
       <div className="mt-xl grid grid-cols-2 gap-xl md:grid-cols-3 lg:grid-cols-4">
@@ -145,6 +152,22 @@ function InicioSkeleton(): React.ReactElement {
         <div className="h-64 flex-1 bg-store-line/60 sm:h-80 lg:h-full" />
       </div>
 
+      {/* Franja de financiación */}
+      <div className="border-b border-store-line bg-store-surface">
+        <div className="mx-auto grid w-full max-w-[1312px] grid-cols-2 gap-md px-lg py-md lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-md">
+              <div className="h-10 w-10 rounded-full bg-store-line/60" />
+              <div className="flex flex-col gap-xs">
+                <div className="h-3 w-28 rounded-full bg-store-line/60" />
+                <div className="h-2 w-40 rounded-full bg-store-line/40" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Barra de departamentos */}
       <div className="border-b border-store-line px-lg py-8">
         <div className="mx-auto flex w-full max-w-[1312px] gap-md">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -153,15 +176,18 @@ function InicioSkeleton(): React.ReactElement {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[1312px] px-lg py-12">
-        <div className="h-3 w-24 rounded-full bg-store-line/60" />
-        <div className="mt-md h-7 w-64 rounded-full bg-store-line/60" />
-        <div className="mt-xl grid grid-cols-2 gap-xl md:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <ProductCardSkeleton key={i} />
-          ))}
+      {/* Dos vitrinas */}
+      {[1, 2].map((vitrina) => (
+        <div key={vitrina} className="mx-auto w-full max-w-[1312px] px-lg py-12">
+          <div className="h-3 w-24 rounded-full bg-store-line/60" />
+          <div className="mt-md h-7 w-64 rounded-full bg-store-line/60" />
+          <div className="mt-xl grid grid-cols-2 gap-xl md:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <ProductCardSkeleton key={i} />
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
     </div>
   );
 }

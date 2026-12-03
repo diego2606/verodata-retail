@@ -116,7 +116,8 @@ describe('CatalogPage', () => {
     expect(screen.getAllByText('Tecnología').length).toBeGreaterThan(0);
     expect(screen.getByText(/3,999\.00/)).toBeInTheDocument();
     expect(screen.getByText(/89\.90/)).toBeInTheDocument();
-    expect(screen.getByText(/^2 productos$/)).toBeInTheDocument();
+    // El contador vive en el encabezado y en la barra de herramientas de la grilla.
+    expect(screen.getAllByText(/^2 productos$/).length).toBeGreaterThanOrEqual(1);
   });
 
   it('enlaza cada tarjeta al detalle del producto', async () => {
@@ -171,7 +172,9 @@ describe('CatalogPage', () => {
     stubFetch('error');
     renderCatalogo();
 
-    expect(await screen.findByText('No pudimos cargar la información')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No pudimos cargar la información', undefined, { timeout: 4000 })
+    ).toBeInTheDocument();
     expect(screen.getByText('No se pudo conectar con el servidor')).toBeInTheDocument();
 
     const antes = fetchMock.mock.calls.length;
@@ -180,15 +183,16 @@ describe('CatalogPage', () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(antes));
   });
 
-  it('aplica los filtros del formulario a la consulta', async () => {
+  it('aplica los filtros del panel lateral a la consulta', async () => {
     stubFetch(paginado());
     renderCatalogo();
     await screen.findByText('Laptop Pro 14');
 
-    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'laptop pro' } });
-    fireEvent.change(screen.getByLabelText('Precio mín.'), { target: { value: '100' } });
-    fireEvent.change(screen.getByLabelText('Precio máx.'), { target: { value: '2500' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+    fireEvent.change(screen.getByLabelText('Buscar producto'), { target: { value: 'laptop pro' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    fireEvent.change(screen.getByLabelText('Precio mínimo'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Precio máximo'), { target: { value: '2500' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
 
     await waitFor(() => expect(ultimaUrlProductos()).toContain('search=laptop+pro'));
     const url = ultimaUrlProductos();
@@ -196,15 +200,49 @@ describe('CatalogPage', () => {
     expect(url).toContain('precio_max=2500');
   });
 
-  it('filtra por categoría al pulsar un chip', async () => {
+  it('filtra por categoría desde la sidebar', async () => {
     stubFetch(paginado());
     renderCatalogo();
     await screen.findByText('Laptop Pro 14');
 
-    fireEvent.click(screen.getByRole('button', { name: '· Laptops' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Laptops' }));
 
     await waitFor(() => expect(ultimaUrlProductos()).toContain('categoria_id=2'));
-    expect(screen.getByRole('button', { name: '· Laptops' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Laptops' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('ordena la grilla desde el selector de la barra de herramientas', async () => {
+    stubFetch(paginado());
+    renderCatalogo();
+    await screen.findByText('Laptop Pro 14');
+
+    fireEvent.change(screen.getByLabelText(/Ordenar por/), { target: { value: 'precio_asc' } });
+
+    await waitFor(() => expect(ultimaUrlProductos()).toContain('orden=precio_asc'));
+  });
+
+  it('aplica el interruptor "Solo ofertas" a la consulta', async () => {
+    stubFetch(paginado());
+    renderCatalogo();
+    await screen.findByText('Laptop Pro 14');
+
+    fireEvent.click(screen.getByLabelText(/Solo ofertas/));
+
+    await waitFor(() => expect(ultimaUrlProductos()).toContain('solo_ofertas=true'));
+  });
+
+  it('expone los filtros en el drawer móvil con contador de resultados', async () => {
+    stubFetch(paginado());
+    renderCatalogo();
+    await screen.findByText('Laptop Pro 14');
+
+    expect(screen.queryByRole('dialog', { name: 'Filtros del catálogo' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Filtrar/ }));
+
+    const drawer = screen.getByRole('dialog', { name: 'Filtros del catálogo' });
+    expect(drawer).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ver 1 resultado/ })).toBeInTheDocument();
   });
 
   it('pagina y vuelve al inicio de la página', async () => {
@@ -237,6 +275,6 @@ describe('CatalogPage', () => {
     renderCatalogo();
 
     expect(await screen.findByText('Laptop Pro 14')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Todas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Todas las categorías' })).not.toBeInTheDocument();
   });
 });

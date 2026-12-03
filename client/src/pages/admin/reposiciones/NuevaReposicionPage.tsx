@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
@@ -96,6 +96,7 @@ function FilaLinea({
 
 export function NuevaReposicionPage(): React.ReactElement {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [proveedores, setProveedores] = useState<ProveedorItem[]>([]);
   const [productos, setProductos] = useState<ProductoItem[]>([]);
@@ -126,6 +127,14 @@ export function NuevaReposicionPage(): React.ReactElement {
         setProveedores(proveedoresJson.data);
         setProductos(productosJson.data);
         setStatus('ready');
+        // Pre-carga la línea con el producto que llegó por query (?producto_id=...),
+        // usado por el panel de alertas de stock del dashboard.
+        const prefill = searchParams.get('producto_id');
+        if (prefill && productosJson.data.some((p) => p.id === prefill)) {
+          const key = crypto.randomUUID();
+          dispatch({ type: 'agregar', key });
+          dispatch({ type: 'editar', key, campo: 'producto_id', valor: prefill });
+        }
       })
       .catch(() => {
         if (active) setStatus('error');
@@ -134,7 +143,7 @@ export function NuevaReposicionPage(): React.ReactElement {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, searchParams]);
 
   const proveedorOptions = useMemo<SelectOption[]>(
     () => [

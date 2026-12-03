@@ -12,31 +12,31 @@ const COLUMNAS: Array<{ titulo: string; enlaces: EnlaceFooter[] }> = [
     titulo: 'Comprar',
     enlaces: [
       { label: 'Todo el catálogo', to: '/catalogo' },
-      { label: 'Ofertas de la semana', to: '/catalogo' },
-      { label: 'Nuevos ingresos', to: '/catalogo' },
-      { label: 'Calzado', to: '/catalogo' },
-      { label: 'Ropa', to: '/catalogo' },
-      { label: 'Accesorios', to: '/catalogo' },
+      { label: 'Ofertas de la semana', to: '/catalogo?solo_ofertas=true' },
+      { label: 'Con stock disponible', to: '/catalogo?con_stock=true' },
+      { label: 'Por menor precio', to: '/catalogo?orden=precio_asc' },
+      { label: 'Por mayor precio', to: '/catalogo?orden=precio_desc' },
+      { label: 'De la A a la Z', to: '/catalogo?orden=nombre' },
     ],
   },
   {
     titulo: 'Ayuda',
     enlaces: [
-      { label: 'Cambios y devoluciones', to: '/catalogo' },
-      { label: 'Rastrea tu pedido', to: '/catalogo' },
-      { label: 'Guía de tallas', to: '/catalogo' },
-      { label: 'Preguntas frecuentes', to: '/catalogo' },
-      { label: 'Venta telefónica', to: '/catalogo' },
+      { label: 'Cambios y devoluciones', to: '/ayuda#cambios' },
+      { label: 'Rastrea tu pedido', to: '/seguimiento' },
+      { label: 'Guía de tallas', to: '/ayuda#tallas' },
+      { label: 'Preguntas frecuentes', to: '/ayuda#faq' },
+      { label: 'Centro de ayuda', to: '/ayuda' },
     ],
   },
   {
     titulo: 'Nosotros',
     enlaces: [
-      { label: 'Sobre VeroData', to: '/catalogo' },
-      { label: 'Nuestras tiendas', to: '/catalogo' },
-      { label: 'Términos y condiciones', to: '/catalogo' },
-      { label: 'Política de privacidad', to: '/catalogo' },
-      { label: 'Libro de reclamaciones', to: '/catalogo' },
+      { label: 'Términos y condiciones', to: '/ayuda#terminos' },
+      { label: 'Libro de reclamaciones', to: '/ayuda#libro' },
+      { label: 'Mi cuenta', to: '/cuenta/perfil' },
+      { label: 'Mi bolsa', to: '/carrito' },
+      { label: 'Seguimiento sin cuenta', to: '/seguimiento' },
     ],
   },
 ];
@@ -72,15 +72,24 @@ export function FooterTienda(): React.ReactElement {
             </p>
 
             <div className="flex flex-col gap-xs">
-              <span className="font-mono text-sm text-white">(01) 480 2000</span>
+              <span className="font-mono text-sm text-white">
+                <a href="tel:+5114802000" className="transition-colors hover:text-store-accent">(01) 480 2000</a>
+              </span>
               <span className="text-xs text-store-ink-mute">Lun a Sáb, 9:00 – 20:00</span>
             </div>
 
             <div className="flex items-center gap-lg">
               {REDES.map(({ label, Icono }) => (
-                <Link key={label} to="/catalogo" aria-label={label} className="text-white hover:text-store-ink-mute">
+                <a
+                  key={label}
+                  href={label === 'Instagram' ? 'https://www.instagram.com' : label === 'Facebook' ? 'https://www.facebook.com' : 'https://www.youtube.com'}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  aria-label={label}
+                  className="text-white hover:text-store-ink-mute"
+                >
                   <Icono size={20} aria-hidden="true" />
-                </Link>
+                </a>
               ))}
             </div>
           </div>

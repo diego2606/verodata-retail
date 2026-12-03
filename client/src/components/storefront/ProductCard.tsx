@@ -13,9 +13,10 @@ interface ProductCardProps {
 /**
  * Tarjeta de producto del Storefront (HU013 CA02/CA03).
  *
- * El pie lleva un CTA "Ver producto" en lugar de "Agregar a la bolsa" porque el
- * carrito aún no existe (HU020); cuando llegue, solo cambia la etiqueta y la
- * acción. La tarjeta entera es un único enlace al detalle.
+ * La tarjeta entera es un único enlace al detalle: las tarjetas de vitrina
+ * priorizan la exploración y la bolsa se agrega desde la ficha (con selector
+ * de variante y cantidad). Un botón "Agregar" directo dentro de un <Link>
+ * rompería la semántica del enlace.
  */
 export function ProductCard({ producto }: ProductCardProps): React.ReactElement {
   const enOferta = producto.descuento_pct > 0 && producto.precio_oferta !== null;

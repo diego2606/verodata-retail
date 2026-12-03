@@ -64,6 +64,32 @@ export interface InventarioItem {
   actualizado_en: string;
 }
 
+/** HU023: movimiento del kardex de inventario. */
+export type TipoMovimiento = 'ENTRADA_REPOSICION' | 'SALIDA_VENTA' | 'AJUSTE';
+
+export interface MovimientoKardex {
+  id: string;
+  producto_id: string;
+  sku: string;
+  nombre: string;
+  tipo: TipoMovimiento;
+  cantidad: number;
+  stock_resultante: number;
+  referencia_tipo: string | null;
+  referencia_id: string | null;
+  motivo: string | null;
+  usuario_email: string | null;
+  creado_en: string;
+}
+
+/** Respuesta paginada de GET /api/v1/inventory/movements (HU023 CA04). */
+export interface KardexPaginado {
+  filas: MovimientoKardex[];
+  total: number;
+  pagina: number;
+  limite: number;
+}
+
 /** HU033: imagen de la galería de un producto. */
 export interface ProductoImagen {
   id: string;

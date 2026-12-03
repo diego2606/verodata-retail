@@ -81,6 +81,10 @@ export interface FiltrosCatalogo {
   categoria_id?: number;
   precio_min?: number;
   precio_max?: number;
+  /** Orden de la grilla (backend HU013 CA04). */
+  orden?: 'novedades' | 'precio_asc' | 'precio_desc' | 'nombre';
+  solo_ofertas?: boolean;
+  con_stock?: boolean;
   pagina?: number;
   limite?: number;
 }

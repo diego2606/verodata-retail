@@ -3,6 +3,8 @@ import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { Menu, Search, ShoppingBag, User } from 'lucide-react';
 import { ColoresProvider } from '../context/ColoresContext';
 import { useAuth } from '../context/AuthContext';
+import { useCarrito } from '../context/CartContext';
+import { MiniCarrito } from '../components/storefront/MiniCarrito';
 import { useLoginModal } from '../context/LoginModalContext';
 import { PerfilIncompletoBanner } from '../components/storefront/PerfilIncompletoBanner';
 import { MegaMenu } from '../components/storefront/MegaMenu';
@@ -20,6 +22,7 @@ export function StorefrontLayout(): React.ReactElement {
   const navigate = useNavigate();
   const { isAuthenticated, usuario, logout } = useAuth();
   const { abrirLogin } = useLoginModal();
+  const { totalItems, abrirDrawer } = useCarrito();
   const [busqueda, setBusqueda] = useState('');
   const [menuAbierto, setMenuAbierto] = useState(false);
 
@@ -42,9 +45,10 @@ export function StorefrontLayout(): React.ReactElement {
       <div className="border-b border-store-line bg-store-surface">
         <div className={`${CONTENEDOR} flex h-8 items-center justify-between text-xs text-store-ink-soft`}>
           <nav className="flex items-center gap-lg" aria-label="Enlaces de ayuda">
-            <Link to="/catalogo" className="hover:text-store-ink">Ayuda</Link>
-            <Link to="/catalogo" className="hover:text-store-ink">Cambios y devoluciones</Link>
-            <Link to="/catalogo" className="hover:text-store-ink">Venta telefónica</Link>
+            <Link to="/ayuda" className="hover:text-store-ink">Ayuda</Link>
+            <Link to="/ayuda#cambios" className="hover:text-store-ink">Cambios y devoluciones</Link>
+            <a href="tel:+5114802000" className="hover:text-store-ink">Venta telefónica</a>
+            <Link to="/seguimiento" className="hover:text-store-ink">Rastrear pedido</Link>
           </nav>
           {isAuthenticated ? (
             <div className="flex items-center gap-lg">
@@ -108,12 +112,19 @@ export function StorefrontLayout(): React.ReactElement {
               </button>
             )}
 
-            <Link to="/catalogo" className="relative flex items-center" aria-label="Bolsa de compras">
+            <button
+              type="button"
+              onClick={abrirDrawer}
+              aria-label={`Bolsa de compras, ${totalItems} ${totalItems === 1 ? 'producto' : 'productos'}`}
+              className="relative flex items-center"
+            >
               <ShoppingBag size={25} strokeWidth={1.5} aria-hidden="true" className="text-store-ink" />
-              <span className="absolute -right-2 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-store-accent px-xs font-mono text-[10px] font-bold leading-none text-white">
-                0
-              </span>
-            </Link>
+              {totalItems > 0 && (
+                <span className="absolute -right-2 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-store-accent px-xs font-mono text-[10px] font-bold leading-none text-white">
+                  {totalItems}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
@@ -134,14 +145,30 @@ export function StorefrontLayout(): React.ReactElement {
           </div>
         </div>
 
+        {/* Buscador móvil: siempre visible bajo la navegación (pantallas < md) */}
+        <form onSubmit={buscar} role="search" aria-label="Buscar productos" className="border-t border-store-line bg-store-surface px-lg py-xs md:hidden">
+          <div className="flex h-10 items-center gap-sm rounded-full border border-store-line bg-store-canvas px-4">
+            <Search size={16} aria-hidden="true" className="shrink-0 text-store-ink-soft" />
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(event) => setBusqueda(event.target.value)}
+              placeholder="Buscar en verodata.com"
+              aria-label="Buscar productos"
+              className="h-full flex-1 bg-transparent text-sm text-store-ink outline-none placeholder:text-store-ink-soft"
+            />
+          </div>
+        </form>
+
         {menuAbierto && <MegaMenu onClose={() => setMenuAbierto(false)} />}
       </header>
 
       {menuAbierto && (
-        <div
-          className="fixed inset-0 z-20 bg-ink/20"
+        <button
+          type="button"
+          aria-label="Cerrar menú de categorías"
+          className="fixed inset-0 z-20 cursor-default bg-ink/20"
           onClick={() => setMenuAbierto(false)}
-          aria-hidden="true"
         />
       )}
 
@@ -154,6 +181,9 @@ export function StorefrontLayout(): React.ReactElement {
       </main>
 
       <FooterTienda />
+
+      {/* Mini-carrito (drawer) — se abre al agregar o al pulsar el ícono de bolsa */}
+      <MiniCarrito />
     </div>
   );
 }

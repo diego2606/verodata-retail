@@ -12,6 +12,12 @@ import { CatalogPage } from './pages/public/CatalogPage';
 import { ProductDetailPage } from './pages/public/ProductDetailPage';
 import { ClienteRoute } from './router/ClienteRoute';
 import { LoginModalProvider } from './context/LoginModalContext';
+import { CartProvider } from './context/CartContext';
+import { CarritoPage } from './pages/public/CarritoPage';
+import { SeguimientoPage } from './pages/public/SeguimientoPage';
+import { AyudaPage } from './pages/public/AyudaPage';import { CheckoutPage } from './pages/checkout/CheckoutPage';
+import { PasoPagoPage } from './pages/checkout/PasoPagoPage';
+import { ConfirmacionPage } from './pages/checkout/ConfirmacionPage';
 import { RegistroPage } from './pages/public/cuenta/RegistroPage';
 import { RecuperarPage } from './pages/public/cuenta/RecuperarPage';
 import { RestablecerPage } from './pages/public/cuenta/RestablecerPage';
@@ -28,7 +34,7 @@ import { NuevaReposicionPage } from './pages/admin/reposiciones/NuevaReposicionP
 import { DetalleReposicionPage } from './pages/admin/reposiciones/DetalleReposicionPage';
 import { AttributesPage } from './pages/admin/AttributesPage';
 import { ContentPage } from './pages/admin/ContentPage';
-import { ComingSoonPage } from './pages/admin/ComingSoonPage';
+import { OrdersPage } from './pages/admin/OrdersPage';
 
 function App(): React.ReactElement {
   return (
@@ -36,11 +42,17 @@ function App(): React.ReactElement {
       <AuthProvider>
         <LoginModalProvider>
         <Routes>
-          {/* Storefront público (HU013) */}
-          <Route element={<StorefrontLayout />}>
+          {/* Storefront público (HU013) — el carrito vive en CartProvider (HU020) */}
+          <Route element={<CartProvider><StorefrontLayout /></CartProvider>}>
             <Route path="/" element={<StorefrontHomePage />} />
             <Route path="/catalogo" element={<CatalogPage />} />
             <Route path="/producto/:id" element={<ProductDetailPage />} />
+            <Route path="/carrito" element={<CarritoPage />} />
+            <Route path="/seguimiento" element={<SeguimientoPage />} />
+            <Route path="/ayuda" element={<AyudaPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/checkout/pago" element={<PasoPagoPage />} />
+            <Route path="/checkout/confirmacion" element={<ConfirmacionPage />} />
 
             {/* Cuenta de cliente (registro y recuperación) */}
             <Route path="/cuenta/registro" element={<RegistroPage />} />
@@ -81,16 +93,8 @@ function App(): React.ReactElement {
               <Route path="/admin/attributes" element={<AttributesPage />} />
               <Route path="/admin/contenido" element={<ContentPage />} />
 
-              {/* Módulos de sprints futuros (placeholders navegables) */}
-              <Route
-                path="/admin/orders"
-                element={
-                  <ComingSoonPage
-                    title="Pedidos"
-                    description="La gestión de pedidos y estados estará disponible próximamente."
-                  />
-                }
-              />
+              {/* Pedidos (HU022) — ADMIN y SUPER_ADMIN */}
+              <Route path="/admin/orders" element={<OrdersPage />} />
 
               {/* Cualquier ruta /admin/* desconocida vuelve al dashboard */}
               <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />

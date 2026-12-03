@@ -2,12 +2,16 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
-  Boxes,
   FolderTree,
   LogIn,
   Package,
   ShieldAlert,
+  ShoppingCart,
+  Truck,
   UserCog,
+  Warehouse,
+  LayoutTemplate,
+  Store,
 } from 'lucide-react';
 
 interface Section {
@@ -20,7 +24,11 @@ const SECTIONS: Section[] = [
   { id: 'colaboradores', label: 'Colaboradores' },
   { id: 'categorias', label: 'Categorías' },
   { id: 'catalogo', label: 'Catálogo' },
-  { id: 'proximamente', label: 'Próximamente' },
+  { id: 'inventario', label: 'Inventario' },
+  { id: 'reposiciones', label: 'Reposiciones' },
+  { id: 'contenido', label: 'Contenido' },
+  { id: 'pedidos', label: 'Pedidos' },
+  { id: 'tienda', label: 'Tienda pública' },
 ];
 
 function Step({ n, children }: { n: number; children: React.ReactNode }): React.ReactElement {
@@ -210,8 +218,9 @@ export function ManualPage(): React.ReactElement {
                 <strong>precio de oferta</strong> (debe ser menor).
               </Step>
               <Step n={4}>
-                Guarda. El artículo se crea con stock inicial <strong>0</strong>.
+                Indica el <strong>stock inicial</strong> y el <strong>mínimo</strong> (umbral de alerta) o déjalos en 0/5.
               </Step>
+              <Step n={5}>Guarda. El artículo queda publicado si su categoría está activa.</Step>
             </ol>
 
             <h3 className="mt-lg text-sm font-medium text-ink">Editar un producto</h3>
@@ -226,15 +235,109 @@ export function ManualPage(): React.ReactElement {
             </Callout>
           </section>
 
-          {/* Próximamente */}
-          <section id="proximamente" className="scroll-mt-20">
+          {/* Inventario */}
+          <section id="inventario" className="scroll-mt-20">
             <h2 className="flex items-center gap-sm text-heading-md font-medium text-ink">
-              <Boxes size={16} className="text-primary-ink" aria-hidden="true" />
-              Próximamente
+              <Warehouse size={16} className="text-primary-ink" aria-hidden="true" />
+              Inventario
             </h2>
             <div className="mt-md h-px bg-hairline" />
             <p className="mt-md text-sm leading-relaxed text-ink-mute">
-              Inventario, pedidos y la tienda pública se documentarán aquí a medida que se habiliten.
+              Disponible desde el menú <strong>Inventario</strong>. Controla el stock real por SKU y
+              los umbrales de alerta.
+            </p>
+            <h3 className="mt-lg text-sm font-medium text-ink">Ajustar stock</h3>
+            <ol className="mt-sm space-y-sm">
+              <Step n={1}>Busca el producto por SKU o nombre.</Step>
+              <Step n={2}>Indica el <strong>stock físico</strong> contado y el <strong>mínimo</strong> deseado.</Step>
+              <Step n={3}>Guarda: el valor reemplaza el stock actual del SKU.</Step>
+            </ol>
+            <h3 className="mt-lg text-sm font-medium text-ink">Alertas</h3>
+            <p className="mt-xs text-sm leading-relaxed text-ink-mute">
+              Los productos cuyo stock baja del mínimo aparecen en el <strong>Dashboard</strong> con
+              la etiqueta de stock bajo. La venta descuenta stock de forma atómica: nunca se puede
+              vender por debajo de cero.
+            </p>
+          </section>
+
+          {/* Reposiciones */}
+          <section id="reposiciones" className="scroll-mt-20">
+            <h2 className="flex items-center gap-sm text-heading-md font-medium text-ink">
+              <Truck size={16} className="text-primary-ink" aria-hidden="true" />
+              Reposiciones
+            </h2>
+            <div className="mt-md h-px bg-hairline" />
+            <p className="mt-md text-sm leading-relaxed text-ink-mute">
+              Órdenes de compra a proveedores para reabastecer stock.
+            </p>
+            <h3 className="mt-lg text-sm font-medium text-ink">Crear una reposición</h3>
+            <ol className="mt-sm space-y-sm">
+              <Step n={1}>Pulsa <strong>Nueva reposición</strong> y elige el <strong>proveedor</strong>.</Step>
+              <Step n={2}>Agrega líneas con SKU, cantidad y costo de cada artículo.</Step>
+              <Step n={3}>Envía la orden a estado <strong>SOLICITADA</strong>.</Step>
+            </ol>
+            <h3 className="mt-lg text-sm font-medium text-ink">Recepción</h3>
+            <p className="mt-xs text-sm leading-relaxed text-ink-mute">
+              En el detalle de la orden, registra lo recibido línea por línea. Al confirmar, el
+              stock se suma y queda registrado un movimiento en el kardex, todo en una sola
+              transacción.
+            </p>
+          </section>
+
+          {/* Contenido */}
+          <section id="contenido" className="scroll-mt-20">
+            <h2 className="flex items-center gap-sm text-heading-md font-medium text-ink">
+              <LayoutTemplate size={16} className="text-primary-ink" aria-hidden="true" />
+              Contenido de la portada
+            </h2>
+            <div className="mt-md h-px bg-hairline" />
+            <p className="mt-md text-sm leading-relaxed text-ink-mute">
+              Desde el menú <strong>Contenido</strong> gestionas los banners y textos de la tienda
+              pública sin tocar código.
+            </p>
+            <ol className="mt-sm space-y-sm">
+              <Step n={1}><strong>Ticker</strong>: la franja promocional superior de la portada.</Step>
+              <Step n={2}><strong>Hero</strong>: el banner editorial grande con CTA.</Step>
+              <Step n={3}><strong>Banda editorial</strong>: el bloque intermedio entre vitrinas.</Step>
+              <Step n={4}><strong>Config</strong>: textos de la franja de confianza y el pie.</Step>
+            </ol>
+          </section>
+
+          {/* Pedidos */}
+          <section id="pedidos" className="scroll-mt-20">
+            <h2 className="flex items-center gap-sm text-heading-md font-medium text-ink">
+              <ShoppingCart size={16} className="text-primary-ink" aria-hidden="true" />
+              Pedidos
+            </h2>
+            <div className="mt-md h-px bg-hairline" />
+            <p className="mt-md text-sm leading-relaxed text-ink-mute">
+              Desde el menú <strong>Pedidos</strong> sigues cada orden desde el pago hasta la entrega.
+            </p>
+            <h3 className="mt-lg text-sm font-medium text-ink">Seguir un pedido</h3>
+            <ol className="mt-sm space-y-sm">
+              <Step n={1}>Filtra por búsqueda, estado o método de pago.</Step>
+              <Step n={2}>Abre el pedido: verás el snapshot del comprador, los ítems y la referencia de pago.</Step>
+              <Step n={3}>Avanza el estado en cadena: PAGADO → EN CAMINO → ENTREGADO.</Step>
+            </ol>
+            <Callout>
+              Cada cambio de estado queda en el historial con autor, fecha y motivo, y notifica al
+              comprador por correo. La cancelación exige un motivo de al menos 10 caracteres y cierra
+              el pedido definitivamente.
+            </Callout>
+          </section>
+
+          {/* Tienda pública */}
+          <section id="tienda" className="scroll-mt-20">
+            <h2 className="flex items-center gap-sm text-heading-md font-medium text-ink">
+              <Store size={16} className="text-primary-ink" aria-hidden="true" />
+              Tienda pública
+            </h2>
+            <div className="mt-md h-px bg-hairline" />
+            <p className="mt-md text-sm leading-relaxed text-ink-mute">
+              Lo que tus clientes ven: catálogo con filtros y ordenamiento, fichas con variantes y
+              productos relacionados, bolsa de compras con fusión al iniciar sesión, checkout dual
+              (invitado o cuenta) con pago por Culqi, y seguimiento de pedido público por código y
+              correo.
             </p>
           </section>
 

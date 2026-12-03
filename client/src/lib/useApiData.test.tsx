@@ -60,14 +60,41 @@ describe('useApiData', () => {
     if (estado.status === 'error') expect(estado.message).toBe('No autorizado');
   });
 
-  it('expone el error de red', async () => {
+  it('expone el error de red tras agotar los reintentos', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
     const { result } = renderHook(() => useApiData<unknown>('/api/v1/users'));
 
-    await waitFor(() => expect(result.current.estado.status).toBe('error'));
+    await waitFor(() => expect(result.current.estado.status).toBe('error'), { timeout: 4000 });
     const estado = result.current.estado;
     if (estado.status === 'error') expect(estado.message).toBe('No se pudo conectar con el servidor');
+    // 3 intentos en total (1 inicial + 2 reintentos automáticos).
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('reintenta automáticamente cuando la red falla y luego responde', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(respuestaJson({ success: true, message: 'ok', data: [1] }));
+
+    const { result } = renderHook(() => useApiData<number[]>('/api/v1/colors'));
+
+    await waitFor(() => expect(result.current.estado.status).toBe('success'), { timeout: 4000 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('NO reintenta errores de negocio con código HTTP', async () => {
+    fetchMock.mockResolvedValue(
+      respuestaJson({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Datos de entrada inválidos', details: null },
+      })
+    );
+
+    const { result } = renderHook(() => useApiData<unknown>('/api/v1/users'));
+
+    await waitFor(() => expect(result.current.estado.status).toBe('error'));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('vuelve a consultar al llamar a recargar()', async () => {

@@ -42,7 +42,16 @@ export function MegaMenu({ onClose }: MegaMenuProps): React.ReactElement {
           )}
 
           {categorias.estado.status === 'error' && (
-            <p className="px-md py-sm text-sm text-store-ink-soft">No se pudieron cargar las categorías.</p>
+            <div className="flex flex-col gap-xs px-md py-sm">
+              <p className="text-sm text-store-ink-soft">No se pudieron cargar las categorías.</p>
+              <button
+                type="button"
+                onClick={categorias.recargar}
+                className="w-fit rounded-sm px-sm py-xxs text-sm font-semibold text-store-accent transition-colors hover:bg-store-accent/10"
+              >
+                Reintentar
+              </button>
+            </div>
           )}
 
           {tops.map((top) => {

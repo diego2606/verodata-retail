@@ -83,9 +83,14 @@ export default {
           from: { opacity: '0', transform: 'translateY(4px) scale(0.98)' },
           to: { opacity: '1', transform: 'none' },
         },
+        'entrar-izquierda': {
+          from: { transform: 'translateX(-100%)' },
+          to: { transform: 'translateX(0)' },
+        },
       },
       animation: {
         'modal-in': 'modal-in 150ms ease-out',
+        'entrar-izquierda': 'entrar-izquierda 200ms ease-out',
       },
     },
   },
