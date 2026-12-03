@@ -1,0 +1,83 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "$description": "VeroData Retail — Design Tokens (regenerados desde client/tailwind.config.js, fuente única de verdad). Importar con el plugin Tokens Studio for Figma.",
+  "$themes": {
+    "backoffice": "Sistema Backoffice (Supabase-style, monocromático sobre blanco con acento esmeralda #3ECF8E)",
+    "storefront": "Sistema Storefront (comercial, azul #2563EB sobre slate)"
+  },
+  "color": {
+    "backoffice": {
+      "primary": { "$value": "#3ecf8e", "$type": "color", "$description": "Acento esmeralda (único color permitido) — botones, éxitos" },
+      "primary-deep": { "$value": "#24b47e", "$type": "color", "$description": "Esmeralda profundo — hover" },
+      "primary-soft": { "$value": "#4ade80", "$type": "color", "$description": "Esmeralda suave" },
+      "primary-ink": { "$value": "#1a7f5a", "$type": "color", "$description": "Verde accesible para TEXTO sobre fondos claros (WCAG AA ≈ 5:1)" },
+      "ink": { "$value": "#171717", "$type": "color", "$description": "Texto principal / texto sobre botón esmeralda" },
+      "ink-secondary": { "$value": "#212121", "$type": "color", "$description": "Texto secundario" },
+      "ink-mute": { "$value": "#707070", "$type": "color", "$description": "Texto atenuado" },
+      "ink-faint": { "$value": "#b2b2b2", "$type": "color", "$description": "Texto deshabilitado / placeholders" },
+      "on-primary": { "$value": "#171717", "$type": "color", "$description": "Texto sobre superficie primaria" },
+      "canvas": { "$value": "#ffffff", "$type": "color", "$description": "Fondo de página (claro)" },
+      "canvas-soft": { "$value": "#fafafa", "$type": "color", "$description": "Fondo alterno / zebra de tablas" },
+      "canvas-night": { "$value": "#1c1c1c", "$type": "color", "$description": "Fondo del modo oscuro (canvas-night)" },
+      "canvas-night-soft": { "$value": "#202020", "$type": "color", "$description": "Superficie elevada del modo oscuro" },
+      "hairline": { "$value": "#dfdfdf", "$type": "color", "$description": "Borde estándar de tablas y cards" },
+      "hairline-strong": { "$value": "#c7c7c7", "$type": "color", "$description": "Borde reforzado (inputs activos)" },
+      "hairline-cool": { "$value": "#ededed", "$type": "color", "$description": "Divisores suaves" },
+      "retail-red": { "$value": "rgb(229 62 62 / 100%)", "$type": "color", "$description": "Error / peligro (soporta alpha en Tailwind)" },
+      "retail-orange": { "$value": "#dd6b20", "$type": "color", "$description": "Advertencia / stock bajo" },
+      "retail-gold": { "$value": "#d69e2e", "$type": "color", "$description": "Destacado / oferta" }
+    },
+    "auth": {
+      "canvas": { "$value": "#121212", "$type": "color", "$description": "Fondo del split-screen de login" },
+      "surface": { "$value": "#171717", "$type": "color", "$description": "Superficie del panel de login" },
+      "elevated": { "$value": "#1c1c1c", "$type": "color", "$description": "Superficie elevada (inputs)" },
+      "hairline": { "$value": "#27272a", "$type": "color", "$description": "Bordes en superficie oscura" },
+      "text": { "$value": "#fafafa", "$type": "color", "$description": "Texto principal en oscuro" },
+      "muted": { "$value": "#a1a1aa", "$type": "color", "$description": "Texto atenuado en oscuro" }
+    },
+    "storefront": {
+      "canvas": { "$value": "#f8fafc", "$type": "color", "$description": "Fondo de página de la tienda" },
+      "surface": { "$value": "#ffffff", "$type": "color", "$description": "Tarjetas y formularios" },
+      "ink": { "$value": "#0f172a", "$type": "color", "$description": "Texto principal" },
+      "ink-soft": { "$value": "#475569", "$type": "color", "$description": "Texto secundario" },
+      "ink-mute": { "$value": "#94a3b8", "$type": "color", "$description": "Texto atenuado / placeholders" },
+      "line": { "$value": "#e2e8f0", "$type": "color", "$description": "Bordes de cards e inputs" },
+      "accent": { "$value": "#2563eb", "$type": "color", "$description": "Azul comercial — CTA, links, pagos" },
+      "offer": { "$value": "#dc2626", "$type": "color", "$description": "Precio de oferta / errores" },
+      "ok": { "$value": "#16a34a", "$type": "color", "$description": "Éxito / disponibilidad" }
+    }
+  },
+  "font": {
+    "sans": { "$value": "Geist Variable, Helvetica Neue, Helvetica, Arial, sans-serif", "$type": "fontFamilies", "$description": "Familia UI (Geist Variable instalada vía @fontsource)" },
+    "mono": { "$value": "Geist Mono Variable, ui-monospace, Menlo, Monaco, Consolas, monospace", "$type": "fontFamilies", "$description": "Códigos SKU, montos y tablas técnicas" }
+  },
+  "radius": {
+    "xs": { "$value": "4px", "$type": "borderRadius", "$description": "Chips y badges" },
+    "sm": { "$value": "6px", "$type": "borderRadius", "$description": "Radio técnico estándar del Backoffice (inputs, botones, tablas)" },
+    "md": { "$value": "8px", "$type": "borderRadius", "$description": "Modales y cards medianas" },
+    "lg": { "$value": "12px", "$type": "borderRadius", "$description": "Cards del storefront" },
+    "xl": { "$value": "16px", "$type": "borderRadius", "$description": "Paneles grandes" },
+    "none": { "$value": "0px", "$type": "borderRadius", "$description": "Sin radio (tablas densas)" }
+  },
+  "spacing": {
+    "xxs": { "$value": "2px", "$type": "spacing" },
+    "xs": { "$value": "4px", "$type": "spacing" },
+    "sm": { "$value": "8px", "$type": "spacing" },
+    "md": { "$value": "12px", "$type": "spacing" },
+    "lg": { "$value": "16px", "$type": "spacing" },
+    "xl": { "$value": "24px", "$type": "spacing" },
+    "xxl": { "$value": "32px", "$type": "spacing" },
+    "huge": { "$value": "64px", "$type": "spacing" }
+  },
+  "typography": {
+    "display-xxl": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 500, "fontSize": "64px", "lineHeight": "1.1", "letterSpacing": "-1.92px" }, "$type": "typography", "$description": "Héroe de portada" },
+    "display-xl": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 500, "fontSize": "48px", "lineHeight": "1.1", "letterSpacing": "-1.44px" }, "$type": "typography", "$description": "Título de portada" },
+    "display-lg": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 500, "fontSize": "36px", "lineHeight": "1.15", "letterSpacing": "-0.72px" }, "$type": "typography", "$description": "Título de página del storefront" },
+    "display-md": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 500, "fontSize": "28px", "lineHeight": "1.2", "letterSpacing": "-0.42px" }, "$type": "typography", "$description": "Título de sección" },
+    "heading-lg": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 500, "fontSize": "22px", "lineHeight": "1.2", "letterSpacing": "0" }, "$type": "typography", "$description": "Título de panel/card" },
+    "heading-md": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 500, "fontSize": "18px", "lineHeight": "1.4", "letterSpacing": "0" }, "$type": "typography", "$description": "Título de formulario" },
+    "body-lg": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 400, "fontSize": "15px", "lineHeight": "1.5", "letterSpacing": "0" }, "$type": "typography", "$description": "Texto de lectura" },
+    "body-sm": { "$value": { "fontFamily": "{font.sans}", "fontWeight": 400, "fontSize": "13px", "lineHeight": "1.45", "letterSpacing": "0" }, "$type": "typography", "$description": "Texto de UI y formularios" },
+    "mono-sku": { "$value": { "fontFamily": "{font.mono}", "fontWeight": 500, "fontSize": "13px", "lineHeight": "1.2", "letterSpacing": "0.5px" }, "$type": "typography", "$description": "SKU, códigos de orden y montos tabulares (font-mono)" }
+  }
+}
