@@ -12,7 +12,9 @@ export interface ProductoItem {
   precio_regular: number;
   precio_oferta: number | null;
   imagen_url: string | null;
-  modelo: string | null;
+  /** HU035: Producto Padre (modelo) al que pertenece el SKU. */
+  modelo_id: string | null;
+  modelo_nombre: string | null;
   atributos: AtributosVariante;
   activo: boolean;
   stock_actual: number;

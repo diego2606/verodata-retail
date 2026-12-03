@@ -12,7 +12,9 @@ export interface ProductoPublico {
   precio_oferta: number | null;
   descuento_pct: number;
   imagen_url: string | null;
-  modelo: string | null;
+  /** HU035: Producto Padre (modelo) para agrupar fichas y variantes. */
+  modelo_id: string | null;
+  modelo_nombre: string | null;
   atributos: Record<string, string>;
   disponible: boolean;
   stock_total: number;

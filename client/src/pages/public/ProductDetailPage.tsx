@@ -238,7 +238,7 @@ function Detalle({ producto, variantes }: DetalleProps): React.ReactElement {
         id: variante.id,
         sku: variante.sku,
         nombre: variante.nombre,
-        modelo: variante.modelo,
+        modelo_nombre: variante.modelo_nombre,
         atributos: variante.atributos,
         imagen_url: variante.imagen_url,
         precio_regular: variante.precio_regular,

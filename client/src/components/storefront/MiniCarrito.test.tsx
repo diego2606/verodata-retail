@@ -22,7 +22,7 @@ const CARRITO: Carrito = {
       producto_id: 'p-1',
       sku: 'POLO-001',
       nombre: 'Polo Everyday · Hombre',
-      modelo: null,
+      modelo_nombre: null,
       atributos: { COLOR: 'Azul marino', SIZE: 'M' },
       imagen_url: null,
       precio_regular: 99.9,

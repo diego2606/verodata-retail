@@ -9,7 +9,8 @@ export interface CarritoItemFila {
   producto_id: string;
   sku: string;
   nombre: string;
-  modelo: string | null;
+  /** HU035: nombre del Producto Padre (modelo) para mostrar en el carrito. */
+  modelo_nombre: string | null;
   atributos: Record<string, string> | null;
   imagen_url: string | null;
   precio_regular: number;
@@ -31,7 +32,7 @@ const SELECT_ITEMS = `
     ci.producto_id,
     p.sku,
     p.nombre,
-    p.modelo,
+    pm.nombre                    AS modelo_nombre,
     p.atributos,
     p.imagen_url,
     p.precio_regular::float8       AS precio_regular,
@@ -42,6 +43,7 @@ const SELECT_ITEMS = `
   FROM carrito_items ci
   INNER JOIN productos p ON p.id = ci.producto_id AND p.activo = TRUE
   LEFT JOIN inventario i ON i.producto_id = p.id
+  LEFT JOIN productos_modelo pm ON pm.id = p.modelo_id
 `;
 
 export const carritoRepository = {

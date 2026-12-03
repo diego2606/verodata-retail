@@ -26,7 +26,9 @@ export interface ProductoPublico {
   /** HU013 CA02: porcentaje de ahorro (0 si no hay oferta). */
   descuento_pct: number;
   imagen_url: string | null;
-  modelo: string | null;
+  /** HU035: Producto Padre (modelo) y su nombre para la ficha pública. */
+  modelo_id: string | null;
+  modelo_nombre: string | null;
   atributos: Record<string, string>;
   /** HU013 CA03: disponible cuando hay existencias. */
   disponible: boolean;
@@ -84,9 +86,10 @@ export function calcularDescuentoPct(precioRegular: number, precioOferta: number
 }
 
 /**
- * HU013 / .ai/02 §7: la tienda agrupa las variantes del mismo modelo ignorando
- * la talla (SIZE): se lista una sola ficha por (modelo, atributos − SIZE).
- * Un producto sin `modelo` es su propia ficha.
+ * HU013 / HU035 / .ai/02 §7: la tienda agrupa las variantes del mismo Producto
+ * Padre ignorando la talla (SIZE): se lista una sola ficha por
+ * (modelo_id, atributos − SIZE). Un SKU sin padre (no debería existir tras la
+ * migración 017, pero se tolera) es su propia ficha.
  */
 export function claveGrupo(fila: CatalogoFila): string {
   const atributos: string[] = [];
@@ -98,7 +101,7 @@ export function claveGrupo(fila: CatalogoFila): string {
   // código UTF-16 (acentos y mayúsculas fuera de sitio) y la clave del grupo
   // dejaría de ser reproducible.
   atributos.sort((a, b) => a.localeCompare(b, 'es'));
-  const familia = fila.modelo && fila.modelo.trim() ? fila.modelo : fila.id;
+  const familia = fila.modelo_id ?? fila.id;
   return `${familia}::${atributos.join('|')}`;
 }
 
@@ -115,7 +118,8 @@ function aPublico(fila: CatalogoFila, stockTotal: number, variantes: number): Pr
     precio_oferta: fila.precio_oferta,
     descuento_pct: calcularDescuentoPct(fila.precio_regular, fila.precio_oferta),
     imagen_url: fila.imagen_url,
-    modelo: fila.modelo,
+    modelo_id: fila.modelo_id,
+    modelo_nombre: fila.modelo_nombre,
     atributos: fila.atributos ?? {},
     disponible: stockTotal > 0,
     stock_total: stockTotal,
@@ -292,8 +296,8 @@ export const storefrontService = {
     if (!fila) {
       return fallo('RESOURCE_NOT_FOUND', 'El producto no existe o no está disponible');
     }
-    const hermanas = fila.modelo
-      ? await storefrontRepository.listarHermanas(fila.modelo, fila.id)
+    const hermanas = fila.modelo_id
+      ? await storefrontRepository.listarHermanas(fila.modelo_id, fila.id)
       : [];
     return {
       success: true,

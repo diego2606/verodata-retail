@@ -55,26 +55,28 @@ function listarAtributos(producto: ProductoItem): Array<{ label: string; value: 
 
 interface GrupoProducto {
   key: string;
-  modelo: string | null;
+  /** HU035: id y nombre del Producto Padre (modelo) del grupo. */
+  modelo_id: string | null;
+  modelo_nombre: string | null;
   items: ProductoItem[];
 }
 
-/** Agrupa las fichas por `modelo`; las que no tienen modelo van sueltas. */
+/** Agrupa las fichas por `modelo_id`; los SKUs sin padre van sueltos. */
 function agruparPorModelo(productos: ProductoItem[]): GrupoProducto[] {
   const grupos: GrupoProducto[] = [];
   const indice = new Map<string, number>();
   for (const p of productos) {
-    if (!p.modelo) {
-      grupos.push({ key: p.id, modelo: null, items: [p] });
+    if (!p.modelo_id) {
+      grupos.push({ key: p.id, modelo_id: null, modelo_nombre: p.modelo_nombre, items: [p] });
       continue;
     }
-    const clave = `m:${p.modelo}`;
+    const clave = `m:${p.modelo_id}`;
     const pos = indice.get(clave);
     if (pos !== undefined) {
       grupos[pos].items.push(p);
     } else {
       indice.set(clave, grupos.length);
-      grupos.push({ key: clave, modelo: p.modelo, items: [p] });
+      grupos.push({ key: clave, modelo_id: p.modelo_id, modelo_nombre: p.modelo_nombre, items: [p] });
     }
   }
   return grupos;
@@ -388,7 +390,7 @@ interface GrupoRowProps {
 }
 
 function GrupoRow({ grupo, expandido, onToggle, onEditModelo }: GrupoRowProps): React.ReactElement {
-  const { items, modelo } = grupo;
+  const { items, modelo_nombre } = grupo;
   const primero = items[0];
   const precios = items.map(i => i.precio_oferta ?? i.precio_regular);
   const minimo = Math.min(...precios);
@@ -418,11 +420,11 @@ function GrupoRow({ grupo, expandido, onToggle, onEditModelo }: GrupoRowProps): 
               <ChevronRight size={13} aria-hidden="true" />
             )}
           </button>
-          <Thumbnail src={primero.imagen_url} alt={modelo ?? primero.nombre} />
+          <Thumbnail src={primero.imagen_url} alt={modelo_nombre ?? primero.nombre} />
           <div className="min-w-0">
             <p className="flex items-center gap-xs text-sm font-medium text-ink">
               <Layers size={12} className="shrink-0 text-ink-faint" aria-hidden="true" />
-              <span className="truncate">{modelo}</span>
+              <span className="truncate">{modelo_nombre}</span>
             </p>
             <p className="mt-xxs text-xs text-ink-mute">{items.length} variantes con SKU propio</p>
           </div>
@@ -631,7 +633,7 @@ export function ProductsPage(): React.ReactElement {
     () =>
       agrupar
         ? agruparPorModelo(productos)
-        : productos.map(p => ({ key: p.id, modelo: null, items: [p] })),
+        : productos.map(p => ({ key: p.id, modelo_id: p.modelo_id, modelo_nombre: p.modelo_nombre, items: [p] })),
     [productos, agrupar]
   );
 

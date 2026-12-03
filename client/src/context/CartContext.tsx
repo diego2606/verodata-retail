@@ -22,7 +22,8 @@ export interface ProductoParaCarrito {
   id: string;
   sku: string;
   nombre: string;
-  modelo: string | null;
+  /** HU035: nombre del Producto Padre (modelo). */
+  modelo_nombre: string | null;
   atributos: Record<string, string>;
   imagen_url: string | null;
   precio_regular: number;
@@ -185,7 +186,7 @@ export function CartProvider({ children }: { children: React.ReactNode }): React
             producto_id: producto.id,
             sku: producto.sku,
             nombre: producto.nombre,
-            modelo: producto.modelo,
+            modelo_nombre: producto.modelo_nombre,
             atributos: producto.atributos,
             imagen_url: producto.imagen_url,
             precio_regular: producto.precio_regular,

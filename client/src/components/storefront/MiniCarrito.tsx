@@ -96,7 +96,7 @@ export function MiniCarrito(): React.ReactElement | null {
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <span className="text-[10px] font-medium uppercase text-store-ink-soft">
-                        {item.modelo ?? item.sku}
+                        {item.modelo_nombre ?? item.sku}
                       </span>
                       <span className="text-sm font-semibold leading-tight text-store-ink">
                         {item.nombre}

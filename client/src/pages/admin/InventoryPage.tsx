@@ -86,7 +86,7 @@ function ProductoRow({ producto: p, onAdjust }: ProductoRowProps): React.ReactEl
       <td className="px-3 py-2.5 font-mono text-xs text-ink">{p.sku}</td>
       <td className="px-3 py-2.5">
         <p className="text-sm text-ink">{p.nombre}</p>
-        {p.modelo && <p className="mt-xxs text-xs text-ink-mute">{p.modelo}</p>}
+        {p.modelo_nombre && <p className="mt-xxs text-xs text-ink-mute">{p.modelo_nombre}</p>}
       </td>
       <td className="px-3 py-2.5 text-sm text-ink-secondary">{p.categoria_nombre}</td>
       <td className="px-3 py-2.5 font-mono text-sm tabular-nums text-ink">{p.stock_actual}</td>

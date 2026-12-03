@@ -11,7 +11,9 @@ export interface ProductoRow {
   precio_regular: number;
   precio_oferta: number | null;
   imagen_url: string | null;
-  modelo: string | null;
+  /** HU035: Producto Padre (modelo) al que pertenece el SKU. */
+  modelo_id: string | null;
+  modelo_nombre: string | null;
   atributos: Record<string, string>;
   activo: boolean;
   stock_actual: number;
@@ -20,6 +22,10 @@ export interface ProductoRow {
   actualizado_en: Date;
 }
 
+/**
+ * `modelo` es TRANSITORIO: el nombre del padre con el que se valida la familia.
+ * El repositorio lo resuelve a `modelo_id` al persistir (obtenerOCrearModeloId).
+ */
 export interface CrearProductoData {
   categoria_id: number;
   sku: string;
@@ -65,7 +71,8 @@ export interface ActualizarProductoData {
   precio_regular?: number;
   precio_oferta?: number | null;
   imagen_url?: string | null;
-  modelo?: string | null;
+  /** HU035: reparenting del SKU hacia el Producto Padre resuelto. */
+  modelo_id?: string | null;
   atributos?: Record<string, string>;
   activo?: boolean;
 }
@@ -81,7 +88,8 @@ const SELECT_PRODUCTO = `
     p.precio_regular::float8     AS precio_regular,
     p.precio_oferta::float8      AS precio_oferta,
     p.imagen_url,
-    p.modelo,
+    p.modelo_id,
+    pm.nombre                    AS modelo_nombre,
     p.atributos,
     p.activo,
     COALESCE(i.stock_actual, 0)  AS stock_actual,
@@ -91,6 +99,7 @@ const SELECT_PRODUCTO = `
   FROM productos p
   INNER JOIN categorias c ON c.id = p.categoria_id
   LEFT JOIN inventario i ON i.producto_id = p.id
+  LEFT JOIN productos_modelo pm ON pm.id = p.modelo_id
 `;
 
 export const productRepository = {
@@ -135,18 +144,56 @@ export const productRepository = {
     return Number(result.rows[0].count) > 0;
   },
 
-  /** Un mismo modelo no debe repetir la combinación de atributos (variantes). */
+  /** Un mismo modelo no debe repetir la combinación de atributos (variantes).
+   *  HU035: la familia se identifica por (nombre del padre, categoría). */
   async existeVariante(
-    modelo: string,
+    modeloNombre: string,
+    categoriaId: number,
     atributos: Record<string, string>,
     exceptoId: string | null = null
   ): Promise<boolean> {
     const result = await pool.query<{ count: string }>(
-      `SELECT COUNT(*) AS count FROM productos
-       WHERE modelo = $1 AND atributos = $2::jsonb AND ($3::uuid IS NULL OR id <> $3)`,
-      [modelo, JSON.stringify(atributos), exceptoId]
+      `SELECT COUNT(*) AS count
+       FROM productos p
+       INNER JOIN productos_modelo m ON m.id = p.modelo_id
+       WHERE m.nombre = $1 AND m.categoria_id = $2
+         AND p.atributos = $3::jsonb
+         AND ($4::uuid IS NULL OR p.id <> $4)`,
+      [modeloNombre, categoriaId, JSON.stringify(atributos), exceptoId]
     );
     return Number(result.rows[0].count) > 0;
+  },
+
+  /**
+   * HU035: resuelve el Producto Padre de la familia (nombre, categoría). Si no
+   * existe, lo crea — mismo criterio del backfill de la migración 017 (§5:
+   * dedupe por nombre+categoría, §5.2: alta 1:1 para SKUs sueltos usando su
+   * propio nombre como padre). El INSERT ... WHERE NOT EXISTS + SELECT es
+   * una sola sentencia por rama: no hay ventana de carrera entre dos callers.
+   */
+  async obtenerOCrearModeloId(
+    client: import('pg').PoolClient | null,
+    categoriaId: number,
+    modeloNombre: string | null,
+    nombreFallback: string
+  ): Promise<string> {
+    const nombre = modeloNombre ?? nombreFallback;
+    const executor = client ?? pool;
+    const insertado = await executor.query<{ id: string }>(
+      `INSERT INTO productos_modelo (categoria_id, nombre, activo)
+       SELECT $1, $2, TRUE
+       WHERE NOT EXISTS (
+         SELECT 1 FROM productos_modelo WHERE nombre = $2 AND categoria_id = $1
+       )
+       RETURNING id`,
+      [categoriaId, nombre]
+    );
+    if (insertado.rows[0]) return insertado.rows[0].id;
+    const existente = await executor.query<{ id: string }>(
+      `SELECT id FROM productos_modelo WHERE nombre = $1 AND categoria_id = $2 LIMIT 1`,
+      [nombre, categoriaId]
+    );
+    return existente.rows[0].id;
   },
 
   async existeCategoria(id: number): Promise<boolean> {
@@ -163,9 +210,17 @@ export const productRepository = {
     try {
       await client.query('BEGIN');
 
+      // HU035: el SKU cuelga de su Producto Padre (1:1 si no hay familia declarada).
+      const modeloId = await this.obtenerOCrearModeloId(
+        client,
+        data.categoria_id,
+        data.modelo,
+        data.nombre
+      );
+
       const productResult = await client.query<{ id: string }>(
         `INSERT INTO productos
-           (categoria_id, sku, nombre, descripcion, precio_regular, precio_oferta, imagen_url, modelo, atributos)
+           (categoria_id, sku, nombre, descripcion, precio_regular, precio_oferta, imagen_url, modelo_id, atributos)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
          RETURNING id`,
         [
@@ -176,7 +231,7 @@ export const productRepository = {
           data.precio_regular,
           data.precio_oferta,
           data.imagen_url,
-          data.modelo,
+          modeloId,
           JSON.stringify(data.atributos),
         ]
       );
@@ -207,9 +262,16 @@ export const productRepository = {
       await client.query('BEGIN');
       const ids: string[] = [];
       for (const data of items) {
+        // HU035: variantes del lote con el mismo (nombre, categoría) comparten padre.
+        const modeloId = await this.obtenerOCrearModeloId(
+          client,
+          data.categoria_id,
+          data.modelo,
+          data.nombre
+        );
         const productResult = await client.query<{ id: string }>(
           `INSERT INTO productos
-             (categoria_id, sku, nombre, descripcion, precio_regular, precio_oferta, imagen_url, modelo, atributos)
+             (categoria_id, sku, nombre, descripcion, precio_regular, precio_oferta, imagen_url, modelo_id, atributos)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
            RETURNING id`,
           [
@@ -220,7 +282,7 @@ export const productRepository = {
             data.precio_regular,
             data.precio_oferta,
             data.imagen_url,
-            data.modelo,
+            modeloId,
             JSON.stringify(data.atributos),
           ]
         );
@@ -247,7 +309,10 @@ export const productRepository = {
    * No toca `sku` ni afecta snapshots históricos de pedidos (CA04).
    * HU009: permite el borrado lógico/reactivación vía `activo`.
    */
-  async actualizar(id: string, data: ActualizarProductoData): Promise<void> {
+  async actualizar(
+    id: string,
+    data: Omit<ActualizarProductoData, 'modelo_id'> & { modeloFamilia?: { categoriaId: number; nombre: string | null; nombreFallback: string } }
+  ): Promise<void> {
     const sets: string[] = [];
     const values: unknown[] = [];
     let idx = 1;
@@ -257,13 +322,24 @@ export const productRepository = {
       values.push(value);
     };
 
+    // HU035: si la familia cambió, el reparenting va primero con índice
+    // determinista; el padre se resuelve de forma race-safe (una sentencia).
+    if (data.modeloFamilia) {
+      const modeloId = await this.obtenerOCrearModeloId(
+        null,
+        data.modeloFamilia.categoriaId,
+        data.modeloFamilia.nombre,
+        data.modeloFamilia.nombreFallback
+      );
+      add('modelo_id', modeloId);
+    }
+
     if (data.categoria_id !== undefined) add('categoria_id', data.categoria_id);
     if (data.nombre !== undefined) add('nombre', data.nombre);
     if (data.descripcion !== undefined) add('descripcion', data.descripcion);
     if (data.precio_regular !== undefined) add('precio_regular', data.precio_regular);
     if (data.precio_oferta !== undefined) add('precio_oferta', data.precio_oferta);
     if (data.imagen_url !== undefined) add('imagen_url', data.imagen_url);
-    if (data.modelo !== undefined) add('modelo', data.modelo);
     if (data.atributos !== undefined) {
       sets.push(`atributos = $${idx++}::jsonb`);
       values.push(JSON.stringify(data.atributos));

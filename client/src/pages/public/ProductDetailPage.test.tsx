@@ -23,7 +23,8 @@ function producto(over: Partial<ProductoPublico> = {}): ProductoPublico {
     precio_oferta: null,
     descuento_pct: 0,
     imagen_url: 'https://cdn.verodata.test/p1.png',
-    modelo: 'court',
+    modelo_id: '11111111-1111-1111-1111-111111111111',
+      modelo_nombre: 'Court',
     atributos: { COLOR: 'Rojo' },
     disponible: true,
     stock_total: 2,
@@ -41,8 +42,8 @@ const DETALLE: DetalleProducto = {
 
 const RELACIONADOS: CatalogoPaginado = {
   items: [
-    producto({ id: 'r1', sku: 'CAL-010', nombre: 'Zapatilla Runner', modelo: 'runner' }),
-    producto({ id: 'r2', sku: 'CAL-011', nombre: 'Zapatilla Trail', modelo: 'trail' }),
+    producto({ id: 'r1', sku: 'CAL-010', nombre: 'Zapatilla Runner', modelo_id: '11111111-1111-1111-1111-111111111111', modelo_nombre: 'Runner' }),
+    producto({ id: 'r2', sku: 'CAL-011', nombre: 'Zapatilla Trail', modelo_id: '22222222-2222-2222-2222-222222222222', modelo_nombre: 'Trail' }),
   ],
   pagina: 1,
   total_paginas: 1,

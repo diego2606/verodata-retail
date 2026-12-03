@@ -18,7 +18,7 @@ export interface CarritoItemDTO {
   producto_id: string;
   sku: string;
   nombre: string;
-  modelo: string | null;
+  modelo_nombre: string | null;
   atributos: Record<string, string>;
   imagen_url: string | null;
   precio_regular: number;
@@ -46,7 +46,7 @@ function aItemDTO(fila: CarritoItemFila): CarritoItemDTO {
     producto_id: fila.producto_id,
     sku: fila.sku,
     nombre: fila.nombre,
-    modelo: fila.modelo,
+    modelo_nombre: fila.modelo_nombre,
     atributos: fila.atributos ?? {},
     imagen_url: fila.imagen_url,
     precio_regular: fila.precio_regular,

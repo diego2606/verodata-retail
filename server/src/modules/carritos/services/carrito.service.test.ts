@@ -32,7 +32,7 @@ function fila(parcial: Partial<CarritoItemFila>): CarritoItemFila {
     producto_id: PRODUCTO,
     sku: 'ZAP-001',
     nombre: 'Zapatilla Urbana',
-    modelo: null,
+    modelo_nombre: null,
     atributos: { COLOR: 'Blanco', SIZE: '40' },
     imagen_url: null,
     precio_regular: 249.9,

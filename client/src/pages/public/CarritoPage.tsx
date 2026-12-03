@@ -176,7 +176,7 @@ function ItemBolsa({ item }: { item: ItemCarrito }): React.ReactElement {
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="text-[10px] font-medium uppercase text-store-ink-soft">
-          {item.modelo ?? item.sku}
+          {item.modelo_nombre ?? item.sku}
         </span>
         <span className="text-base font-semibold leading-snug text-store-ink">{item.nombre}</span>
         <span className="text-xs text-store-ink-soft">{textoVariantes(item.atributos)}</span>

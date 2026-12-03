@@ -22,7 +22,8 @@ function fila(parcial: Partial<CatalogoFila>): CatalogoFila {
     precio_regular: 249.9,
     precio_oferta: null,
     imagen_url: null,
-    modelo: null,
+    modelo_id: null,
+    modelo_nombre: null,
     atributos: {},
     stock_actual: 0,
     creado_en: new Date('2026-01-01T00:00:00Z'),
@@ -43,32 +44,36 @@ describe('calcularDescuentoPct (HU013 CA02)', () => {
   });
 });
 
-describe('claveGrupo (§7: variantes por modelo ignorando SIZE)', () => {
+describe('claveGrupo (§7/HU035: variantes por modelo_id ignorando SIZE)', () => {
+  const MODELO = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+
   it('ignora la talla para agrupar', () => {
-    const a = claveGrupo(fila({ modelo: 'Runner', atributos: { COLOR: 'Negro', SIZE: '40' } }));
-    const b = claveGrupo(fila({ modelo: 'Runner', atributos: { COLOR: 'Negro', SIZE: '42' } }));
+    const a = claveGrupo(fila({ modelo_id: MODELO, atributos: { COLOR: 'Negro', SIZE: '40' } }));
+    const b = claveGrupo(fila({ modelo_id: MODELO, atributos: { COLOR: 'Negro', SIZE: '42' } }));
     expect(a).toBe(b);
   });
 
   it('separa por color', () => {
-    const a = claveGrupo(fila({ modelo: 'Runner', atributos: { COLOR: 'Negro', SIZE: '40' } }));
-    const b = claveGrupo(fila({ modelo: 'Runner', atributos: { COLOR: 'Blanco', SIZE: '40' } }));
+    const a = claveGrupo(fila({ modelo_id: MODELO, atributos: { COLOR: 'Negro', SIZE: '40' } }));
+    const b = claveGrupo(fila({ modelo_id: MODELO, atributos: { COLOR: 'Blanco', SIZE: '40' } }));
     expect(a).not.toBe(b);
   });
 
-  it('un producto sin modelo es su propia ficha', () => {
-    const a = claveGrupo(fila({ id: 'a', modelo: null }));
-    const b = claveGrupo(fila({ id: 'b', modelo: null }));
+  it('un producto sin padre es su propia ficha', () => {
+    const a = claveGrupo(fila({ id: 'a', modelo_id: null }));
+    const b = claveGrupo(fila({ id: 'b', modelo_id: null }));
     expect(a).not.toBe(b);
   });
 });
 
 describe('agruparCatalogo (HU013)', () => {
+  const MODELO = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+
   it('colapsa tallas en una ficha sumando stock', () => {
     const fichas = agruparCatalogo([
-      fila({ id: 'a', modelo: 'Runner', atributos: { COLOR: 'Negro', SIZE: '40' }, stock_actual: 2 }),
-      fila({ id: 'b', modelo: 'Runner', atributos: { COLOR: 'Negro', SIZE: '42' }, stock_actual: 3 }),
-      fila({ id: 'c', modelo: 'Runner', atributos: { COLOR: 'Blanco', SIZE: '40' }, stock_actual: 0 }),
+      fila({ id: 'a', modelo_id: MODELO, atributos: { COLOR: 'Negro', SIZE: '40' }, stock_actual: 2 }),
+      fila({ id: 'b', modelo_id: MODELO, atributos: { COLOR: 'Negro', SIZE: '42' }, stock_actual: 3 }),
+      fila({ id: 'c', modelo_id: MODELO, atributos: { COLOR: 'Blanco', SIZE: '40' }, stock_actual: 0 }),
     ]);
 
     expect(fichas).toHaveLength(2);
@@ -80,7 +85,7 @@ describe('agruparCatalogo (HU013)', () => {
 
   it('marca agotado cuando el stock total es 0', () => {
     const fichas = agruparCatalogo([
-      fila({ id: 'a', modelo: 'Mochila', atributos: { COLOR: 'Gris' }, stock_actual: 0 }),
+      fila({ id: 'a', modelo_id: MODELO, atributos: { COLOR: 'Gris' }, stock_actual: 0 }),
     ]);
     expect(fichas[0].disponible).toBe(false);
   });
@@ -113,7 +118,8 @@ describe('filtrarFichas (HU013 CA04: interruptores de la sidebar)', () => {
     precio_oferta: null,
     descuento_pct: 0,
     imagen_url: null,
-    modelo: null,
+    modelo_id: null,
+    modelo_nombre: null,
     atributos: {},
     disponible: true,
     stock_total: 10,
@@ -155,7 +161,8 @@ describe('ordenarFichas (HU013 CA04: orden de la grilla)', () => {
     precio_oferta: null,
     descuento_pct: 0,
     imagen_url: null,
-    modelo: null,
+    modelo_id: null,
+    modelo_nombre: null,
     atributos: {},
     disponible: true,
     stock_total: 5,

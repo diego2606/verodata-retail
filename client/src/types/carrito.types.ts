@@ -4,7 +4,8 @@ export interface ItemCarrito {
   producto_id: string;
   sku: string;
   nombre: string;
-  modelo: string | null;
+  /** HU035: nombre del Producto Padre (modelo) para mostrar en el carrito. */
+  modelo_nombre: string | null;
   /** Atributos de la variante (ej. { COLOR: 'Azul marino', SIZE: 'M' }). */
   atributos: Record<string, string>;
   imagen_url: string | null;

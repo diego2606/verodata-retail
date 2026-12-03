@@ -13,7 +13,9 @@ export interface CatalogoFila {
   precio_regular: number;
   precio_oferta: number | null;
   imagen_url: string | null;
-  modelo: string | null;
+  /** HU035: Producto Padre (modelo) al que pertenece el SKU. */
+  modelo_id: string | null;
+  modelo_nombre: string | null;
   atributos: Record<string, string>;
   stock_actual: number;
   creado_en: Date;
@@ -70,13 +72,15 @@ const SELECT_CATALOGO = `
     p.precio_regular::float8     AS precio_regular,
     p.precio_oferta::float8      AS precio_oferta,
     p.imagen_url,
-    p.modelo,
+    p.modelo_id,
+    pm.nombre                    AS modelo_nombre,
     p.atributos,
     COALESCE(i.stock_actual, 0)  AS stock_actual,
     p.creado_en
   FROM productos p
   INNER JOIN categorias c ON c.id = p.categoria_id
   LEFT JOIN inventario i ON i.producto_id = p.id
+  LEFT JOIN productos_modelo pm ON pm.id = p.modelo_id
 `;
 
 export const storefrontRepository = {
@@ -89,7 +93,7 @@ export const storefrontRepository = {
       WHERE p.activo = TRUE
         AND c.activo = TRUE
         AND ($1::text IS NULL OR p.nombre ILIKE $1 OR p.sku ILIKE $1
-             OR p.descripcion ILIKE $1 OR p.modelo ILIKE $1)
+             OR p.descripcion ILIKE $1 OR pm.nombre ILIKE $1 OR pm.modelo_codigo ILIKE $1)
         AND ($2::int IS NULL OR p.categoria_id IN (
               WITH RECURSIVE arbol AS (
                 SELECT id FROM categorias WHERE id = $2
@@ -113,12 +117,12 @@ export const storefrontRepository = {
   },
 
   /** Variantes hermanas del mismo modelo (para cambiar color/talla/capacidad). */
-  async listarHermanas(modelo: string, exceptoId: string): Promise<CatalogoFila[]> {
+  async listarHermanas(modeloId: string, exceptoId: string): Promise<CatalogoFila[]> {
     const result = await pool.query<CatalogoFila>(
       `${SELECT_CATALOGO}
-       WHERE p.modelo = $1 AND p.id <> $2 AND p.activo = TRUE AND c.activo = TRUE
+       WHERE p.modelo_id = $1 AND p.id <> $2 AND p.activo = TRUE AND c.activo = TRUE
        ORDER BY p.atributos->>'SIZE' ASC NULLS FIRST, p.creado_en ASC`,
-      [modelo, exceptoId]
+      [modeloId, exceptoId]
     );
     return result.rows;
   },

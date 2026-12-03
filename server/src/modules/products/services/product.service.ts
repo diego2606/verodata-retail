@@ -150,7 +150,10 @@ export const productService = {
       );
     }
 
-    if (data.modelo !== null && (await productRepository.existeVariante(data.modelo, data.atributos))) {
+    if (
+      data.modelo !== null &&
+      (await productRepository.existeVariante(data.modelo, data.categoria_id, data.atributos))
+    ) {
       return fallo(
         'VARIANT_ALREADY_EXISTS',
         'Ya existe una variante de este modelo con los mismos atributos (color/talla/capacidad)'
@@ -243,7 +246,7 @@ export const productService = {
         }
         variantesVistas.add(clave);
 
-        if (await productRepository.existeVariante(data.modelo, data.atributos)) {
+        if (await productRepository.existeVariante(data.modelo, data.categoria_id, data.atributos)) {
           return fallo(
             'VARIANT_ALREADY_EXISTS',
             'Ya existe una variante de este modelo con los mismos atributos (color/talla/capacidad)'
@@ -285,7 +288,10 @@ export const productService = {
       return fallo('CATEGORY_NOT_FOUND', 'La categoría seleccionada no existe');
     }
 
-    const modelo = input.modelo !== undefined ? normalizarModelo(input.modelo) : actual.modelo;
+    // HU035: la familia es el Producto Padre (modelo). Si la entrada cambia el
+    // nombre del modelo o la categoría, el SKU se reparenta al padre resuelto.
+    const modeloNombre =
+      input.modelo !== undefined ? normalizarModelo(input.modelo) : actual.modelo_nombre;
     const atributos =
       input.atributos !== undefined ? normalizarAtributosVariante(input.atributos) : actual.atributos;
 
@@ -324,12 +330,23 @@ export const productService = {
       );
     }
 
-    if (modelo !== null && (await productRepository.existeVariante(modelo, atributos, id))) {
+    if (modeloNombre !== null && (await productRepository.existeVariante(modeloNombre, categoriaId, atributos, id))) {
       return fallo(
         'VARIANT_ALREADY_EXISTS',
         'Ya existe otra variante de este modelo con los mismos atributos (color/talla/capacidad)'
       );
     }
+
+    // HU035: reparenting solo si la entrada cambia modelo o categoría; el
+    // repositorio resuelve o crea el Producto Padre de la familia destino.
+    const modeloFamilia =
+      input.modelo !== undefined || input.categoria_id !== undefined
+        ? {
+            categoriaId,
+            nombre: modeloNombre,
+            nombreFallback: input.nombre ?? actual.nombre,
+          }
+        : undefined;
 
     await productRepository.actualizar(id, {
       categoria_id: input.categoria_id,
@@ -339,7 +356,7 @@ export const productService = {
       precio_oferta: input.precio_oferta,
       imagen_url:
         input.imagen_url !== undefined ? (input.imagen_url ? input.imagen_url : null) : undefined,
-      modelo: input.modelo !== undefined ? modelo : undefined,
+      modeloFamilia,
       atributos: input.atributos !== undefined ? atributos : undefined,
       activo: input.activo,
     });
