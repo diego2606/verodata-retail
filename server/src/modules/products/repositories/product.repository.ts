@@ -181,9 +181,9 @@ export const productRepository = {
     const executor = client ?? pool;
     const insertado = await executor.query<{ id: string }>(
       `INSERT INTO productos_modelo (categoria_id, nombre, activo)
-       SELECT $1, $2, TRUE
+       SELECT $1::int, $2::varchar, TRUE
        WHERE NOT EXISTS (
-         SELECT 1 FROM productos_modelo WHERE nombre = $2 AND categoria_id = $1
+         SELECT 1 FROM productos_modelo WHERE nombre = $2::varchar AND categoria_id = $1::int
        )
        RETURNING id`,
       [categoriaId, nombre]

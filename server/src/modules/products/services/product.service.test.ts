@@ -384,4 +384,18 @@ describe('productService.crear (HU031 SKU estructurado)', () => {
     if (!result.success) expect(result.error.code).toBe('SKU_INMUTABLE');
     expect(repo.actualizar).not.toHaveBeenCalled();
   });
+
+  it('respeta el SKU manual aunque la categoría tenga plantilla (CA04: genera solo si no se envía)', async () => {
+    catRepo.obtenerPlantillaSku.mockResolvedValue({
+      sku_prefijo: 'TEC',
+      sku_segmentos: ['CATEGORIA', 'BRAND', 'MODEL', 'STORAGE_CAPACITY', 'COLOR'],
+    });
+    const result = await productService.crear({
+      ...input,
+      sku: 'MAL-001',
+      atributos: {},
+    });
+    expect(result.success).toBe(true);
+    expect(repo.crear).toHaveBeenCalledWith(expect.objectContaining({ sku: 'MAL-001' }));
+  });
 });

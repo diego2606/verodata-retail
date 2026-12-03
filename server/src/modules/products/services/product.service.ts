@@ -81,15 +81,19 @@ interface PlantillaSku {
 }
 
 /**
- * HU031: resuelve el SKU. Si la categoría tiene plantilla, lo genera a partir
- * de los atributos exigidos (todos menos CATEGORIA) y lo devuelve bloqueado;
- * si no, usa el SKU manual.
+ * HU031: resuelve el SKU. Si el operador envió un SKU manual, este tiene
+ * prioridad (CA04: el backend solo lo GENERA cuando NO se envía). Si no se
+ * envió y la categoría tiene plantilla, lo genera a partir de los atributos
+ * exigidos (todos menos CATEGORIA) y lo devuelve bloqueado.
  */
 function resolverSku(
   plantilla: PlantillaSku,
   atributos: Record<string, string>,
   skuManual: string
 ): { sku: string } | { faltantes: string[] } | { error: 'SKU_REQUIRED' } {
+  const manual = skuManual.trim();
+  if (manual) return { sku: manual };
+
   const segmentos = plantilla.sku_segmentos ?? [];
   if (segmentos.length > 0) {
     const faltantes = segmentos.filter((token) => token !== 'CATEGORIA' && !atributos[token]);
@@ -98,8 +102,7 @@ function resolverSku(
     if (!sku) return { error: 'SKU_REQUIRED' };
     return { sku };
   }
-  if (!skuManual) return { error: 'SKU_REQUIRED' };
-  return { sku: skuManual };
+  return { error: 'SKU_REQUIRED' };
 }
 
 /** Decodifica un data URL base64 (HU033). */
@@ -308,11 +311,14 @@ export const productService = {
 
     // HU031: el SKU es INMUTABLE. Si la categoría tiene plantilla y los atributos
     // cambiados alterarían el SKU, se rechaza (desactivar y crear uno nuevo).
+    // Se fuerza la generación (sku manual vacío) para comparar contra el actual;
+    // en categorías SIN plantilla se valida el SKU existente tal cual.
     const plantilla = await categoryRepository.obtenerPlantillaSku(categoriaId);
     if (!plantilla) {
       return fallo('CATEGORY_NOT_FOUND', 'La categoría seleccionada no existe');
     }
-    const skuResuelto = resolverSku(plantilla, atributos, actual.sku);
+    const tienePlantilla = (plantilla.sku_segmentos ?? []).length > 0;
+    const skuResuelto = resolverSku(plantilla, atributos, tienePlantilla ? '' : actual.sku);
     if ('faltantes' in skuResuelto) {
       return fallo(
         'MISSING_REQUIRED_ATTRIBUTE',
