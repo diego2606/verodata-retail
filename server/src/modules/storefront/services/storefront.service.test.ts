@@ -3,9 +3,12 @@ import {
   agruparCatalogo,
   calcularDescuentoPct,
   claveGrupo,
+  filtrarFichas,
+  ordenarFichas,
   paginar,
 } from './storefront.service';
 import { CatalogoFila } from '../repositories/storefront.repository';
+import type { ProductoPublico } from './storefront.service';
 
 function fila(parcial: Partial<CatalogoFila>): CatalogoFila {
   return {
@@ -94,5 +97,93 @@ describe('paginar', () => {
 
   it('siempre reporta al menos una página', () => {
     expect(paginar([], 1, 24).total_paginas).toBe(1);
+  });
+});
+
+describe('filtrarFichas (HU013 CA04: interruptores de la sidebar)', () => {
+  const fichaOferta = (parcial: Partial<ProductoPublico>): ProductoPublico => ({
+    id: '22222222-2222-2222-2222-222222222222',
+    categoria_id: 1,
+    categoria_nombre: 'Zapatillas',
+    categoria_slug: 'zapatillas',
+    sku: 'ZAP-001',
+    nombre: 'Zapatilla Urbana',
+    descripcion: null,
+    precio_regular: 249.9,
+    precio_oferta: null,
+    descuento_pct: 0,
+    imagen_url: null,
+    modelo: null,
+    atributos: {},
+    disponible: true,
+    stock_total: 10,
+    variantes: 1,
+    ...parcial,
+  });
+
+  const fichas = [
+    fichaOferta({ sku: 'ZAP-001', precio_oferta: 149.9, stock_total: 3 }),
+    fichaOferta({ sku: 'ZAP-002', stock_total: 0, disponible: false }),
+    fichaOferta({ sku: 'ZAP-003', precio_regular: 99.9, stock_total: 7 }),
+  ];
+
+  it('solo_ofertas deja únicamente fichas con precio_oferta', () => {
+    const r = filtrarFichas(fichas, true, undefined);
+    expect(r.map((f) => f.sku)).toEqual(['ZAP-001']);
+  });
+
+  it('con_stock deja únicamente fichas con existencias', () => {
+    const r = filtrarFichas(fichas, undefined, true);
+    expect(r.map((f) => f.sku)).toEqual(['ZAP-001', 'ZAP-003']);
+  });
+
+  it('sin interruptores devuelve el arreglo completo', () => {
+    expect(filtrarFichas(fichas, undefined, undefined)).toHaveLength(3);
+  });
+});
+
+describe('ordenarFichas (HU013 CA04: orden de la grilla)', () => {
+  const ficha = (sku: string, precio: number, nombre = sku): ProductoPublico => ({
+    id: '33333333-3333-3333-3333-333333333333',
+    categoria_id: 1,
+    categoria_nombre: 'Zapatillas',
+    categoria_slug: 'zapatillas',
+    sku,
+    nombre,
+    descripcion: null,
+    precio_regular: precio,
+    precio_oferta: null,
+    descuento_pct: 0,
+    imagen_url: null,
+    modelo: null,
+    atributos: {},
+    disponible: true,
+    stock_total: 5,
+    variantes: 1,
+  });
+
+  const fichas = [ficha('A', 200), ficha('B', 100), ficha('C', 300)];
+
+  it('precio_asc ordena de más barato a más caro', () => {
+    expect(ordenarFichas(fichas, 'precio_asc').map((f) => f.sku)).toEqual(['B', 'A', 'C']);
+  });
+
+  it('precio_desc ordena de más caro a más barato', () => {
+    expect(ordenarFichas(fichas, 'precio_desc').map((f) => f.sku)).toEqual(['C', 'A', 'B']);
+  });
+
+  it('nombre ordena alfabéticamente en español', () => {
+    const desorden = [ficha('A', 1, 'Mochila'), ficha('B', 2, 'Audífonos'), ficha('C', 3, 'Bolso')];
+    expect(ordenarFichas(desorden, 'nombre').map((f) => f.nombre)).toEqual(['Audífonos', 'Bolso', 'Mochila']);
+  });
+
+  it('novedades (y undefined) conservan el orden de agruparCatalogo', () => {
+    expect(ordenarFichas(fichas, 'novedades').map((f) => f.sku)).toEqual(['A', 'B', 'C']);
+    expect(ordenarFichas(fichas).map((f) => f.sku)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('no muta el arreglo original', () => {
+    ordenarFichas(fichas, 'precio_desc');
+    expect(fichas.map((f) => f.sku)).toEqual(['A', 'B', 'C']);
   });
 });

@@ -173,6 +173,37 @@ function precioEfectivo(fila: CatalogoFila): number {
   return fila.precio_oferta ?? fila.precio_regular;
 }
 
+/** Precio efectivo de una ficha agrupada (para ordenar y filtrar en memoria). */
+function precioFicha(ficha: ProductoPublico): number {
+  return ficha.precio_oferta ?? ficha.precio_regular;
+}
+
+/** Interruptores de disponibilidad sobre fichas ya agrupadas (HU013 CA04). */
+export function filtrarFichas(
+  fichas: ProductoPublico[],
+  soloOfertas?: boolean,
+  conStock?: boolean
+): ProductoPublico[] {
+  let visibles = fichas;
+  if (soloOfertas) visibles = visibles.filter((ficha) => ficha.precio_oferta !== null);
+  if (conStock) visibles = visibles.filter((ficha) => ficha.stock_total > 0);
+  return visibles;
+}
+
+/**
+ * Orden de la grilla (HU013 CA04). `novedades` devuelve el arreglo tal cual:
+ * agruparCatalogo ya entrega las fichas de más nueva a más antigua.
+ */
+export function ordenarFichas(
+  fichas: ProductoPublico[],
+  orden?: ListarCatalogoQuery['orden']
+): ProductoPublico[] {
+  if (orden === 'precio_asc') return [...fichas].sort((a, b) => precioFicha(a) - precioFicha(b));
+  if (orden === 'precio_desc') return [...fichas].sort((a, b) => precioFicha(b) - precioFicha(a));
+  if (orden === 'nombre') return [...fichas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return fichas;
+}
+
 export const storefrontService = {
   /** HU013/HU016: catálogo público paginado con filtros. */
   async listar(
@@ -188,10 +219,15 @@ export const storefrontService = {
     });
 
     const fichas = agruparCatalogo(filtradas);
+    const visibles = ordenarFichas(
+      filtrarFichas(fichas, filtros.solo_ofertas, filtros.con_stock),
+      filtros.orden
+    );
+
     return {
       success: true,
       message: 'Catálogo obtenido correctamente',
-      data: paginar(fichas, filtros.pagina, filtros.limite),
+      data: paginar(visibles, filtros.pagina, filtros.limite),
     };
   },
 
@@ -220,6 +256,10 @@ export const storefrontService = {
 
     const fichas = agruparCatalogo(filas);
 
+    // La portada es comercial: solo vitrinamos fichas con imagen real.
+    const fichasConImagen = fichas.filter((f) => f.imagen_url !== null);
+    const destacados = agruparCatalogo(destacadosFilas).filter((f) => f.imagen_url !== null);
+
     return {
       success: true,
       message: 'Portada obtenida correctamente',
@@ -231,9 +271,9 @@ export const storefrontService = {
         },
         config,
         categorias: construirArbolCategorias(categoriaFilas),
-        ofertas: fichas.filter((f) => f.descuento_pct > 0).slice(0, 8),
-        nuevos: fichas.slice(0, 8),
-        destacados: agruparCatalogo(destacadosFilas).slice(0, 8),
+        ofertas: fichasConImagen.filter((f) => f.descuento_pct > 0).slice(0, 8),
+        nuevos: fichasConImagen.slice(0, 8),
+        destacados: destacados.slice(0, 8),
       },
     };
   },

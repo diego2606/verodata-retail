@@ -15,8 +15,11 @@ import bannerRoutes from './modules/banners/routes/banner.routes';
 import siteConfigRoutes from './modules/siteconfig/routes/siteconfig.routes';
 import atributoRoutes from './modules/atributos/routes/atributo.routes';
 import meRoutes from './modules/me/routes/me.routes';
+import carritoRoutes from './modules/carritos/routes/carrito.routes';
+import pedidoRoutes from './modules/pedidos/routes/pedido.routes';
 import direccionRoutes from './modules/direcciones/routes/direccion.routes';
 import statusRoutes from './modules/status/routes/status.routes';
+import analyticsRoutes from './modules/analytics/routes/analytics.routes';
 import { testConnection } from './config/db';
 
 dotenv.config();
@@ -27,6 +30,13 @@ const PORT = process.env.PORT ?? 3000;
 // Sonar S5689: Express anuncia su version en la cabecera X-Powered-By. Se
 // desactiva para no revelar tecnologia ni version del stack.
 app.disable('x-powered-by');
+
+// OWASP ZAP [10021]: cabecera de seguridad que impide el MIME sniffing del
+// navegador (que podria ejecutar un upload como script, por ejemplo).
+app.use((_req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  next();
+});
 
 // Middlewares globales
 app.use(cors({ origin: process.env.CLIENT_URL ?? 'http://localhost:5173', credentials: true }));
@@ -53,8 +63,11 @@ app.use('/api/v1/banners', bannerRoutes);
 app.use('/api/v1/site-config', siteConfigRoutes);
 app.use('/api/v1/atributos', atributoRoutes);
 app.use('/api/v1/me/direcciones', direccionRoutes);
+app.use('/api/v1/carrito', carritoRoutes);
+app.use('/api/v1/pedidos', pedidoRoutes);
 app.use('/api/v1/me', meRoutes);
 app.use('/api/v1/status', statusRoutes);
+app.use('/api/v1/analytics', analyticsRoutes);
 
 // 404 handler
 app.use((_req, res) => {

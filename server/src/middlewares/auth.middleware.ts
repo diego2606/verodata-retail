@@ -40,3 +40,21 @@ export function authorize(...roles: RolUsuario[]) {
     next();
   };
 }
+
+/**
+ * Autenticación opcional (checkout dual, HU014): decodifica el token si existe;
+ * si falta o es inválido continúa como invitado (req.user queda undefined).
+ */
+export function authenticateOpcional(req: Request, _res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    next();
+    return;
+  }
+  try {
+    req.user = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET ?? '') as JwtPayload;
+  } catch {
+    // Token inválido o expirado: se continúa como invitado, sin rechazar la orden.
+  }
+  next();
+}

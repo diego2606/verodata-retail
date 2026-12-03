@@ -8,6 +8,7 @@ const router = Router();
 router.use(authenticate, authorize('SUPER_ADMIN', 'ADMIN'));
 
 router.get('/alerts', inventoryController.listarAlertas);
+router.get('/movements', inventoryController.listarMovimientos);
 router.patch('/:productoId', inventoryController.ajustar);
 
 export default router;

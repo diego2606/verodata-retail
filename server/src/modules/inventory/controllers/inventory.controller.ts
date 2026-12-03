@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import {
   ajustarInventarioSchema,
   inventarioProductoParamSchema,
+  movimientosQuerySchema,
 } from '../schemas/inventory.schemas';
 import { inventoryService } from '../services/inventory.service';
 import { ApiFailure } from '../../../shared/types/api.types';
@@ -32,6 +33,22 @@ export const inventoryController = {
     }
   },
 
+  /** GET /api/v1/inventory/movements — kardex (HU023 CA04). Va antes que /:productoId. */
+  async listarMovimientos(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = movimientosQuerySchema.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json(validationError(parsed.error.flatten().fieldErrors));
+        return;
+      }
+      const result = await inventoryService.listarMovimientos(parsed.data);
+      res.status(200).json(result);
+    } catch (error) {
+      console.error('[InventoryController] listarMovimientos error:', error);
+      res.status(500).json(internalError());
+    }
+  },
+
   /** PATCH /api/v1/inventory/:productoId (HU010). */
   async ajustar(req: Request, res: Response): Promise<void> {
     try {
@@ -47,7 +64,11 @@ export const inventoryController = {
         return;
       }
 
-      const result = await inventoryService.ajustar(params.data.productoId, parsed.data);
+      const result = await inventoryService.ajustar(
+        params.data.productoId,
+        parsed.data,
+        req.user?.id_usuario ?? null
+      );
 
       if (!result.success) {
         const status =

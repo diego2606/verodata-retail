@@ -29,16 +29,17 @@ describe('inventoryService.ajustar (HU010/HU011)', () => {
 
   it('registra el ajuste y devuelve el inventario actualizado', async () => {
     repo.ajustar.mockResolvedValue(fila);
-    const result = await inventoryService.ajustar('p1', { ajuste: 15 });
+    const result = await inventoryService.ajustar('p1', { ajuste: 15 }, 'u-1');
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.stock_actual).toBe(15);
-    expect(repo.ajustar).toHaveBeenCalledWith('p1', 15, null);
+    // HU023 CA02: el actor queda en el movimiento de kardex.
+    expect(repo.ajustar).toHaveBeenCalledWith('p1', 15, null, 'u-1', null);
   });
 
   it('devuelve RESOURCE_NOT_FOUND si el producto no existe', async () => {
     repo.ajustar.mockResolvedValue(null);
     repo.obtenerPorProducto.mockResolvedValue(null);
-    const result = await inventoryService.ajustar('p-x', { ajuste: 5 });
+    const result = await inventoryService.ajustar('p-x', { ajuste: 5 }, null);
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.code).toBe('RESOURCE_NOT_FOUND');
   });
@@ -46,16 +47,24 @@ describe('inventoryService.ajustar (HU010/HU011)', () => {
   it('devuelve INSUFFICIENT_STOCK si el ajuste dejaría el stock negativo', async () => {
     repo.ajustar.mockResolvedValue(null);
     repo.obtenerPorProducto.mockResolvedValue(fila);
-    const result = await inventoryService.ajustar('p1', { ajuste: -99 });
+    const result = await inventoryService.ajustar('p1', { ajuste: -99 }, null);
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.code).toBe('INSUFFICIENT_STOCK');
   });
 
   it('permite configurar el stock mínimo', async () => {
     repo.ajustar.mockResolvedValue({ ...fila, stock_minimo: 20 });
-    const result = await inventoryService.ajustar('p1', { ajuste: 1, stock_minimo: 20 });
+    const result = await inventoryService.ajustar('p1', { ajuste: 1, stock_minimo: 20 }, null);
     expect(result.success).toBe(true);
-    expect(repo.ajustar).toHaveBeenCalledWith('p1', 1, 20);
+    expect(repo.ajustar).toHaveBeenCalledWith('p1', 1, 20, null, null);
+  });
+
+  it('propaga el motivo del ajuste al kardex (HU023 CA02)', async () => {
+    repo.ajustar.mockResolvedValue(fila);
+    await inventoryService.ajustar('p1', { ajuste: -2, motivo: 'Merma por rotura en almacén' }, 'u-1');
+    expect(repo.ajustar).toHaveBeenCalledWith(
+      'p1', -2, null, 'u-1', 'Merma por rotura en almacén'
+    );
   });
 });
 
