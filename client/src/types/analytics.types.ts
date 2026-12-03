@@ -14,9 +14,22 @@ export interface DashboardAnalytics {
     ticket_promedio: number;
     pedidos_cancelados: number;
   };
+  /** Deltas del diseño: comparación contra el día/periodo anterior. */
+  comparacion: {
+    ventas_hoy: { actual: number; anterior: number; pct: number | null };
+    pedidos_hoy: { actual: number; anterior: number; delta: number | null };
+    ticket_promedio: { actual: number; anterior: number; pct: number | null };
+  };
   ventas_por_dia: SerieVentaDia[];
   pedidos_por_estado: Array<{ estado: string; cantidad: number }>;
-  top_productos: Array<{ sku: string; nombre: string; unidades: number; ingresos: number }>;
+  top_productos: Array<{
+    sku: string;
+    nombre: string;
+    unidades: number;
+    ingresos: number;
+    /** Unidades del periodo anterior (para la tendencia ↑/↓). */
+    unidades_anterior: number;
+  }>;
   stock_critico: Array<{
     producto_id: string;
     sku: string;

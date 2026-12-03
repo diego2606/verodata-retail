@@ -116,10 +116,13 @@ export function DashboardPage(): React.ReactElement {
         <div className="mt-md h-px bg-hairline" />
       </div>
 
-      {/* Cards de resumen */}
-      <section aria-label="Resumen de métricas">
-        <h2 className="text-sm font-medium text-ink mb-lg">
-          Métricas del sistema
+      {/* Sección analítica: el pulso del negocio (diseño) */}
+      <SeccionAnalitica estado={analitica.estado} rango={rango} onRango={setRango} onReintentar={analitica.recargar} />
+
+      {/* Indicadores del negocio: resumen del sistema */}
+      <section aria-label="Indicadores del negocio">
+        <h2 className="mb-lg text-[18px] font-medium text-ink">
+          Tu operación, de un vistazo
         </h2>
 
         <div className="grid grid-cols-2 gap-md sm:grid-cols-4">
@@ -147,9 +150,6 @@ export function DashboardPage(): React.ReactElement {
               })}
         </div>
       </section>
-
-      {/* Métricas comerciales (módulo analítico) */}
-      <SeccionAnalitica estado={analitica.estado} rango={rango} onRango={setRango} onReintentar={analitica.recargar} />
     </div>
   );
 }

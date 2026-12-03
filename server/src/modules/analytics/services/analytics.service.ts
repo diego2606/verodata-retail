@@ -15,9 +15,18 @@ export interface DashboardAnalytics {
     ticket_promedio: number;
     pedidos_cancelados: number;
   };
+  /** Deltas del diseño: comparación contra el día/periodo anterior. */
+  comparacion: {
+    /** Ventas de hoy vs. ayer (porcentaje). */
+    ventas_hoy: { actual: number; anterior: number; pct: number | null };
+    /** Pedidos de hoy vs. ayer (diferencia absoluta). */
+    pedidos_hoy: { actual: number; anterior: number; delta: number | null };
+    /** Ticket promedio del rango vs. el periodo anterior equivalente (porcentaje). */
+    ticket_promedio: { actual: number; anterior: number; pct: number | null };
+  };
   ventas_por_dia: SerieVentaDia[];
   pedidos_por_estado: Array<{ estado: string; cantidad: number }>;
-  top_productos: Array<{ sku: string; nombre: string; unidades: number; ingresos: number }>;
+  top_productos: Array<{ sku: string; nombre: string; unidades: number; ingresos: number; unidades_anterior: number }>;
   stock_critico: StockCriticoRow[];
 }
 
@@ -54,16 +63,29 @@ export function completarSerieDias(
   return serie;
 }
 
+/**
+ * Delta porcentual con un decimal ("↑ 12.8% vs. ayer"), como en el diseño.
+ * Sin línea base (periodo anterior = 0) no hay comparación posible → null.
+ * Función pura, exportada para pruebas.
+ */
+export function calcularDeltaPct(actual: number, anterior: number): number | null {
+  if (anterior <= 0) return null;
+  return Math.round(((actual - anterior) / anterior) * 1000) / 10;
+}
+
 export const analyticsService = {
   /** Módulo analítico del dashboard (HUs del backlog post-sprint 4). */
   async obtenerDashboard(dias: number): Promise<ApiResponse<DashboardAnalytics>> {
-    const [ventasFilas, kpis, estados, top, stockCritico] = await Promise.all([
-      analyticsRepository.ventasPorDia(dias),
-      analyticsRepository.obtenerKpis(dias),
-      analyticsRepository.pedidosPorEstado(dias),
-      analyticsRepository.topProductos(dias),
-      analyticsRepository.stockCritico(),
-    ]);
+    const [ventasFilas, kpis, estados, top, stockCritico, diaAnterior, ticketAnterior] =
+      await Promise.all([
+        analyticsRepository.ventasPorDia(dias),
+        analyticsRepository.obtenerKpis(dias),
+        analyticsRepository.pedidosPorEstado(dias),
+        analyticsRepository.topProductos(dias),
+        analyticsRepository.stockCritico(),
+        analyticsRepository.comparacionDiaAnterior(),
+        analyticsRepository.ticketPeriodoAnterior(dias),
+      ]);
 
     return {
       success: true,
@@ -76,6 +98,26 @@ export const analyticsService = {
           ticket_promedio: kpis.ticket_promedio,
           pedidos_cancelados: kpis.cancelados_rango,
         },
+        comparacion: {
+          ventas_hoy: {
+            actual: kpis.ingresos_hoy,
+            anterior: diaAnterior.ingresos_ayer,
+            pct: calcularDeltaPct(kpis.ingresos_hoy, diaAnterior.ingresos_ayer),
+          },
+          pedidos_hoy: {
+            actual: kpis.pedidos_hoy,
+            anterior: diaAnterior.pedidos_ayer,
+            delta:
+              diaAnterior.pedidos_ayer > 0 || kpis.pedidos_hoy > 0
+                ? kpis.pedidos_hoy - diaAnterior.pedidos_ayer
+                : null,
+          },
+          ticket_promedio: {
+            actual: kpis.ticket_promedio,
+            anterior: ticketAnterior.ticket_anterior,
+            pct: calcularDeltaPct(kpis.ticket_promedio, ticketAnterior.ticket_anterior),
+          },
+        },
         ventas_por_dia: completarSerieDias(dias, ventasFilas),
         pedidos_por_estado: estados.map((fila) => ({
           estado: fila.estado,
@@ -86,6 +128,7 @@ export const analyticsService = {
           nombre: fila.nombre,
           unidades: fila.unidades,
           ingresos: fila.ingresos,
+          unidades_anterior: fila.unidades_anterior,
         })),
         stock_critico: stockCritico.map((fila) => ({
           producto_id: fila.producto_id,

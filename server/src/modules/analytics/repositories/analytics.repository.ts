@@ -35,6 +35,24 @@ export interface KpisRow {
   cancelados_rango: number;
 }
 
+export interface DiaAnteriorRow {
+  ingresos_ayer: number;
+  pedidos_ayer: number;
+}
+
+export interface TicketAnteriorRow {
+  ticket_anterior: number;
+}
+
+export interface TopProductoRow {
+  sku: string;
+  nombre: string;
+  unidades: number;
+  ingresos: number;
+  /** HU012 (mejora de diseño): unidades del periodo anterior para la tendencia ↑/↓. */
+  unidades_anterior: number;
+}
+
 export const analyticsRepository = {
   /** Serie diaria de ingresos y pedidos del rango (los CANCELADO no cuentan como venta). */
   async ventasPorDia(dias: number): Promise<VentaDiaRow[]> {
@@ -80,23 +98,69 @@ export const analyticsRepository = {
     return result.rows;
   },
 
-  /** Top 5 productos por ingresos (usa el snapshot histórico de pedido_items). */
+  /** Top 5 productos por ingresos (usa el snapshot histórico de pedido_items),
+   *  con las unidades del periodo inmediatamente anterior (deltas del diseño). */
   async topProductos(dias: number): Promise<TopProductoRow[]> {
     const result = await pool.query<TopProductoRow>(
-      `SELECT pi.sku_historico   AS sku,
-              pi.nombre_historico AS nombre,
-              SUM(pi.cantidad)::int AS unidades,
-              SUM(pi.cantidad * pi.precio_unitario_historico)::float8 AS ingresos
-         FROM pedido_items pi
-         INNER JOIN pedidos p ON p.id = pi.pedido_id
-        WHERE p.estado <> 'CANCELADO'
-          AND p.creado_en >= CURRENT_DATE - ($1::int - 1)
-        GROUP BY 1, 2
-        ORDER BY ingresos DESC
+      `WITH ventas AS (
+         SELECT pi.sku_historico AS sku,
+                pi.nombre_historico AS nombre,
+                pi.cantidad,
+                pi.cantidad * pi.precio_unitario_historico AS ingreso,
+                p.creado_en
+           FROM pedido_items pi
+           INNER JOIN pedidos p ON p.id = pi.pedido_id
+          WHERE p.estado <> 'CANCELADO'
+            AND p.creado_en >= CURRENT_DATE - (2 * $1::int - 1)
+       )
+       SELECT a.sku, a.nombre, a.unidades::int AS unidades,
+              a.ingresos::float8 AS ingresos,
+              COALESCE(b.unidades, 0)::int AS unidades_anterior
+         FROM (
+           SELECT sku, MAX(nombre) AS nombre,
+                  SUM(cantidad) AS unidades,
+                  SUM(ingreso) AS ingresos
+             FROM ventas
+            WHERE creado_en >= CURRENT_DATE - ($1::int - 1)
+            GROUP BY sku
+         ) a
+         LEFT JOIN (
+           SELECT sku, SUM(cantidad) AS unidades
+             FROM ventas
+            WHERE creado_en < CURRENT_DATE - ($1::int - 1)
+            GROUP BY sku
+         ) b ON b.sku = a.sku
+        ORDER BY a.ingresos DESC
         LIMIT 5`,
       [dias]
     );
     return result.rows;
+  },
+
+  /** Deltas del diseño: ventas y pedidos del día anterior (para "↑ x% vs. ayer"). */
+  async comparacionDiaAnterior(): Promise<DiaAnteriorRow> {
+    const result = await pool.query<DiaAnteriorRow>(
+      `SELECT
+         COALESCE(SUM(total) FILTER (WHERE creado_en::date = CURRENT_DATE - 1), 0)::float8 AS ingresos_ayer,
+         COUNT(*) FILTER (WHERE creado_en::date = CURRENT_DATE - 1)::int AS pedidos_ayer
+        FROM pedidos
+       WHERE estado <> 'CANCELADO'
+         AND creado_en::date >= CURRENT_DATE - 1`
+    );
+    return result.rows[0];
+  },
+
+  /** Ticket promedio del periodo inmediatamente anterior al rango ("↑ 4.2% vs. periodo anterior"). */
+  async ticketPeriodoAnterior(dias: number): Promise<TicketAnteriorRow> {
+    const result = await pool.query<TicketAnteriorRow>(
+      `SELECT COALESCE(AVG(total), 0)::float8 AS ticket_anterior
+         FROM pedidos
+        WHERE estado <> 'CANCELADO'
+          AND creado_en >= CURRENT_DATE - (2 * $1::int - 1)
+          AND creado_en < CURRENT_DATE - ($1::int - 1)`,
+      [dias]
+    );
+    return result.rows[0];
   },
 
   /** HU012: productos activos con stock en o bajo el mínimo (para el panel de alertas). */

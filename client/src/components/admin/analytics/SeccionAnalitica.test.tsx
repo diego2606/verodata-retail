@@ -19,6 +19,11 @@ const DATA: DashboardAnalytics = {
     ticket_promedio: 156.3,
     pedidos_cancelados: 2,
   },
+  comparacion: {
+    ventas_hoy: { actual: 1250.5, anterior: 1100, pct: 13.7 },
+    pedidos_hoy: { actual: 8, anterior: 6, delta: 2 },
+    ticket_promedio: { actual: 156.3, anterior: 150, pct: 4.2 },
+  },
   ventas_por_dia: [
     { fecha: '2026-11-13', ingresos: 300, pedidos: 2 },
     { fecha: '2026-11-14', ingresos: 950.5, pedidos: 6 },
@@ -28,7 +33,7 @@ const DATA: DashboardAnalytics = {
     { estado: 'CANCELADO', cantidad: 2 },
   ],
   top_productos: [
-    { sku: 'CAL-001', nombre: 'Zapatilla Court', unidades: 12, ingresos: 2988 },
+    { sku: 'CAL-001', nombre: 'Zapatilla Court', unidades: 12, ingresos: 2988, unidades_anterior: 9 },
   ],
   stock_critico: [
     {
@@ -75,7 +80,11 @@ describe('SeccionAnalitica', () => {
   it('renderiza KPIs, top productos y alertas con datos', () => {
     montar(EXITO);
     expect(screen.getByText('Ventas de hoy')).toBeInTheDocument();
-    expect(screen.getByText(/1,250\.50/)).toBeInTheDocument();
+    // El monto aparece en el KPI y en el total del rango del gráfico.
+    expect(screen.getAllByText(/1,250\.50/).length).toBeGreaterThan(0);
+    // Deltas del diseño: ↑ 13.7% vs. ayer.
+    expect(screen.getByText('↑ 13.7% vs. ayer')).toBeInTheDocument();
+    expect(screen.getByText('↑ 2 pedidos vs. ayer')).toBeInTheDocument();
     expect(screen.getByText('Zapatilla Court')).toBeInTheDocument();
     expect(screen.getByText('Zapatilla Runner')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Reponer CAL-002' })).toHaveAttribute(
@@ -94,18 +103,18 @@ describe('SeccionAnalitica', () => {
 
   it('cambia el rango activo con los botones', () => {
     montar(EXITO);
-    const treinta = screen.getByRole('button', { name: '30 días' });
+    const treinta = screen.getByRole('button', { name: '30d' });
     expect(treinta).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: '7 días' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '7d' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('reconsulta al cambiar el rango (el hook recarga por path)', async () => {
     // Con fetch real vía useApiData indirecta: el path cambia en el DashboardPage,
     // aquí solo verificamos que el botón es clicable y tiene estado visual.
     montar(EXITO);
-    fireEvent.click(screen.getByRole('button', { name: '30 días' }));
+    fireEvent.click(screen.getByRole('button', { name: '30d' }));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: '30 días' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '30d' })).toBeInTheDocument()
     );
   });
 });

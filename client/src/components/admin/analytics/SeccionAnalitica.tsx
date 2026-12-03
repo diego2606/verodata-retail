@@ -11,7 +11,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '../../../lib/utils';
 import { formatearPrecio } from '../../../lib/storefront';
@@ -43,6 +42,40 @@ const COLORES_ESTADO: Record<string, string> = {
 
 const COMPACTO = new Intl.NumberFormat('es-PE', { notation: 'compact' });
 
+/** Fecha corta "04 nov" para el subtítulo del rango. */
+function fechaCorta(valor: Date): string {
+  return valor.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
+}
+
+/** Caption de delta del diseño: "↑ 12.8% vs. ayer" (verde) / "↓ 3.2%" (rojo). */
+interface Delta {
+  texto: string;
+  positivo: boolean;
+}
+
+function flecha(valor: number): string {
+  return valor >= 0 ? '↑' : '↓';
+}
+
+function captionDelta(valor: number | null, sufijo: string, esMonto: boolean): Delta | undefined {
+  if (valor === null) return undefined;
+  const formateado = esMonto ? `${Math.abs(valor).toFixed(1)}%` : `${Math.abs(valor).toFixed(1)}%`;
+  return {
+    texto: `${flecha(valor)} ${formateado} ${sufijo}`,
+    positivo: valor >= 0,
+  };
+}
+
+function captionAbsoluta(delta: number | null, sustantivo: string): Delta | undefined {
+  if (delta === null) return undefined;
+  const signo = delta >= 0 ? '↑' : '↓';
+  const cantidad = Math.abs(delta);
+  return {
+    texto: `${signo} ${cantidad} ${sustantivo} vs. ayer`,
+    positivo: delta >= 0,
+  };
+}
+
 interface SeccionAnaliticaProps {
   estado: EstadoApi<DashboardAnalytics>;
   rango: RangoDias;
@@ -50,16 +83,18 @@ interface SeccionAnaliticaProps {
   onReintentar: () => void;
 }
 
-/** KPI card del dashboard comercial. */
+/** KPI card del dashboard comercial, con caption de delta del diseño. */
 function KpiCard({
   label,
   valor,
   sublabel,
+  delta,
   alerta,
 }: {
   label: string;
   valor: string;
   sublabel: string;
+  delta?: Delta;
   alerta?: boolean;
 }): React.ReactElement {
   return (
@@ -73,7 +108,15 @@ function KpiCard({
       <p className={cn('mt-xs font-mono text-2xl font-semibold', alerta ? 'text-[#dc2626]' : 'text-ink')}>
         {valor}
       </p>
-      <p className="mt-xxs text-xs text-ink-mute">{sublabel}</p>
+      {delta ? (
+        <p
+          className={cn('mt-xxs text-[11px] font-medium', delta.positivo ? 'text-[#1a7f5a]' : 'text-[#dc2626]')}
+        >
+          {delta.texto}
+        </p>
+      ) : (
+        <p className="mt-xxs text-[11px] text-ink-mute">{sublabel}</p>
+      )}
     </div>
   );
 }
@@ -139,34 +182,63 @@ function TooltipEstados({
   );
 }
 
-/** Título común de bloque. */
-function TituloBloque({ children }: { children: React.ReactNode }): React.ReactElement {
-  return <h3 className="text-sm font-medium text-ink">{children}</h3>;
+/** Título común de bloque con subtítulo opcional. */
+function TituloBloque({ children, subtitulo }: { children: React.ReactNode; subtitulo?: string }): React.ReactElement {
+  return (
+    <div>
+      <h3 className="text-[18px] font-medium leading-tight text-ink">{children}</h3>
+      {subtitulo && <p className="mt-xxs text-[11px] text-ink-mute">{subtitulo}</p>}
+    </div>
+  );
 }
 
-/** Sección analítica del dashboard (módulo analítico del backlog post-sprint 4). */
+/** Tendencia de un top producto: ↑ verde, ↓ rojo, estable gris. */
+function tendenciaDe(unidades: number, anterior: number): { simbolo: string; color: string } {
+  if (unidades > anterior) return { simbolo: '↑', color: 'text-[#1a7f5a]' };
+  if (unidades < anterior) return { simbolo: '↓', color: 'text-[#dc2626]' };
+  return { simbolo: '·', color: 'text-ink-mute' };
+}
+
+/** Sección analítica del dashboard con los deltas del diseño. */
 export function SeccionAnalitica({ estado, rango, onRango, onReintentar }: SeccionAnaliticaProps): React.ReactElement {
+  const hoy = new Date();
+  const inicio = new Date(hoy);
+  inicio.setDate(hoy.getDate() - (rango - 1));
+  const periodo = `${fechaCorta(inicio)} – ${fechaCorta(hoy)} ${hoy.getFullYear()} · Comparado con los ${rango} días`;
+
   return (
     <section aria-label="Métricas comerciales" className="mt-xxl">
-      <div className="mb-lg flex flex-wrap items-center justify-between gap-sm">
-        <h2 className="text-sm font-medium text-ink">Métricas comerciales</h2>
-        <div className="flex gap-xs" role="group" aria-label="Rango de fechas">
-          {RANGOS.map((opcion) => (
-            <button
-              key={opcion.dias}
-              type="button"
-              onClick={() => onRango(opcion.dias)}
-              aria-pressed={rango === opcion.dias}
-              className={cn(
-                'rounded-sm border px-sm py-xxs text-xs font-medium transition-colors',
-                rango === opcion.dias
-                  ? 'border-canvas-night bg-canvas-night text-white'
-                  : 'border-hairline bg-canvas text-ink-mute hover:border-hairline-strong hover:text-ink'
-              )}
-            >
-              {opcion.label}
-            </button>
-          ))}
+      <div className="mb-lg flex flex-wrap items-end justify-between gap-sm">
+        <div>
+          <h2 className="text-display-md font-medium text-ink">El pulso de tu negocio</h2>
+          <p className="mt-xxs text-[13px] text-ink-mute">{periodo}</p>
+        </div>
+        <div className="flex items-center gap-xs" role="group" aria-label="Rango de fechas">
+          <div className="flex gap-1 rounded-sm border border-hairline bg-canvas-soft p-1">
+            {RANGOS.map((opcion) => (
+              <button
+                key={opcion.dias}
+                type="button"
+                onClick={() => onRango(opcion.dias)}
+                aria-pressed={rango === opcion.dias}
+                className={cn(
+                  'rounded-xs px-sm py-1 text-xs font-medium transition-colors',
+                  rango === opcion.dias
+                    ? 'bg-primary text-on-primary'
+                    : 'text-ink-mute hover:text-ink'
+                )}
+              >
+                {opcion.dias}d
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={onReintentar}
+            className="rounded-sm border border-hairline bg-canvas px-md py-xs text-xs font-medium text-ink transition-colors hover:border-hairline-strong"
+          >
+            Actualizar
+          </button>
         </div>
       </div>
 
@@ -192,27 +264,36 @@ export function SeccionAnalitica({ estado, rango, onRango, onReintentar }: Secci
 }
 
 function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
-  const { kpis } = data;
+  const { kpis, comparacion } = data;
+  const totalRango = data.ventas_por_dia.reduce((suma, dia) => suma + dia.ingresos, 0);
+  const hoySerie = data.ventas_por_dia[data.ventas_por_dia.length - 1];
 
   return (
     <div className="flex flex-col gap-md">
-      {/* KPIs */}
+      {/* KPIs con deltas (diseño) */}
       <div className="grid grid-cols-2 gap-md sm:grid-cols-4">
         <KpiCard
           label="Ventas de hoy"
           valor={formatearPrecio(kpis.ventas_hoy)}
-          sublabel="pedidos no cancelados"
+          sublabel="sin comparación"
+          delta={captionDelta(comparacion.ventas_hoy.pct, 'vs. ayer', true)}
         />
-        <KpiCard label="Pedidos de hoy" valor={String(kpis.pedidos_hoy)} sublabel="recibidos hoy" />
         <KpiCard
-          label="Ticket promedio"
+          label="Pedidos de hoy"
+          valor={String(kpis.pedidos_hoy)}
+          sublabel="sin comparación"
+          delta={captionAbsoluta(comparacion.pedidos_hoy.delta, 'pedidos')}
+        />
+        <KpiCard
+          label={`Ticket promedio · ${data.rango_dias}d`}
           valor={formatearPrecio(kpis.ticket_promedio)}
-          sublabel={`últimos ${data.rango_dias} días`}
+          sublabel="sin comparación"
+          delta={captionDelta(comparacion.ticket_promedio.pct, 'vs. periodo anterior', true)}
         />
         <KpiCard
           label="Cancelados"
           valor={String(kpis.pedidos_cancelados)}
-          sublabel={`últimos ${data.rango_dias} días`}
+          sublabel={kpis.pedidos_cancelados > 0 ? 'Requiere seguimiento' : `últimos ${data.rango_dias} días`}
           alerta={kpis.pedidos_cancelados > 0}
         />
       </div>
@@ -220,7 +301,12 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
       {/* Ventas por día + distribución por estado */}
       <div className="grid gap-md lg:grid-cols-3">
         <div className="rounded-sm border border-hairline bg-canvas p-md lg:col-span-2">
-          <TituloBloque>Ingresos por día</TituloBloque>
+          <div className="flex items-start justify-between gap-md">
+            <TituloBloque subtitulo={`${data.rango_dias} días · Ventas confirmadas`}>
+              Ingresos por día
+            </TituloBloque>
+            <p className="text-[22px] font-medium leading-tight text-ink">{formatearPrecio(totalRango)}</p>
+          </div>
           <div className="mt-md h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.ventas_por_dia} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
@@ -238,15 +324,30 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
                   width={48}
                 />
                 <Tooltip content={<TooltipVentas />} cursor={{ fill: '#fafafa' }} />
-                <Bar dataKey="ingresos" fill="#24b47e" radius={[3, 3, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="ingresos" radius={[3, 3, 0, 0]} maxBarSize={28}>
+                  {data.ventas_por_dia.map((dia, indice) => (
+                    <Cell
+                      key={dia.fecha}
+                      fill={indice === data.ventas_por_dia.length - 1 ? '#3ecf8e' : '#24b47e'}
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
+          {hoySerie && (
+            <div className="mt-sm flex items-center gap-sm">
+              <span className="rounded-full bg-[#ecfdf5] px-sm py-xxs text-[11px] text-[#1a7f5a]">HOY</span>
+              <p className="font-mono text-xs text-ink">
+                {hoySerie.fecha} · {formatearPrecio(hoySerie.ingresos)} · {hoySerie.pedidos} pedidos
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="rounded-sm border border-hairline bg-canvas p-md">
           <TituloBloque>Pedidos por estado</TituloBloque>
-          <div className="mt-md h-64">
+          <div className="relative mt-md h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -265,66 +366,91 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
                 <Tooltip content={<TooltipEstados />} />
               </PieChart>
             </ResponsiveContainer>
+            {/* Número central de la dona (diseño) */}
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <p className="font-mono text-2xl font-semibold text-ink">
+                {data.pedidos_por_estado.reduce((suma, e) => suma + e.cantidad, 0)}
+              </p>
+              <p className="text-[11px] text-ink-mute">pedidos</p>
+            </div>
           </div>
           <ul className="mt-sm flex flex-col gap-xxs">
-            {data.pedidos_por_estado.map((entrada) => (
-              <li key={entrada.estado} className="flex items-center gap-xs text-xs text-ink-mute">
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: COLORES_ESTADO[entrada.estado] ?? '#b2b2b2' }}
-                  aria-hidden="true"
-                />
-                <span className="text-ink-secondary">{ETIQUETAS_ESTADO[entrada.estado] ?? entrada.estado}</span>
-                <span className="ml-auto font-mono">{entrada.cantidad}</span>
-              </li>
-            ))}
+            {[...data.pedidos_por_estado]
+              .sort((a, b) => b.cantidad - a.cantidad)
+              .map((entrada) => (
+                <li key={entrada.estado} className="flex items-center gap-xs text-xs text-ink-mute">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: COLORES_ESTADO[entrada.estado] ?? '#b2b2b2' }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-ink-secondary">{ETIQUETAS_ESTADO[entrada.estado] ?? entrada.estado}</span>
+                  <span className="ml-auto font-mono">{entrada.cantidad}</span>
+                </li>
+              ))}
           </ul>
+          <p className="mt-xxs text-[11px] text-ink-mute">Estados ordenados por volumen.</p>
         </div>
       </div>
 
       {/* Top productos + alertas de stock */}
       <div className="grid gap-md lg:grid-cols-2">
         <div className="rounded-sm border border-hairline bg-canvas p-md">
-          <TituloBloque>Top productos por ingresos</TituloBloque>
+          <div className="flex items-center justify-between gap-sm">
+            <TituloBloque>Top productos</TituloBloque>
+            <Link to="/admin/products" className="text-xs text-primary-ink hover:underline">
+              Ver productos →
+            </Link>
+          </div>
           <ul className="mt-md flex flex-col">
             {data.top_productos.length === 0 && (
               <li className="py-md text-center text-xs text-ink-mute">
                 Aún no hay ventas registradas en el rango.
               </li>
             )}
-            {data.top_productos.map((producto, indice) => (
-              <li
-                key={producto.sku}
-                className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
-              >
-                <span className="w-4 shrink-0 font-mono text-xs text-ink-faint">{indice + 1}</span>
-                <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
-                  {producto.nombre}
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-ink-mute">{producto.sku}</span>
-                <span className="w-14 shrink-0 text-right font-mono text-xs text-ink-secondary">
-                  ×{producto.unidades}
-                </span>
-                <span className="w-24 shrink-0 text-right font-mono text-xs font-semibold text-ink">
-                  {formatearPrecio(producto.ingresos)}
-                </span>
-              </li>
-            ))}
+            {data.top_productos.map((producto) => {
+              const tendencia = tendenciaDe(producto.unidades, producto.unidades_anterior);
+              return (
+                <li
+                  key={producto.sku}
+                  className="flex items-center gap-sm border-b border-hairline-cool py-xs last:border-b-0"
+                >
+                  <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
+                    {producto.nombre}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-ink-mute">{producto.sku}</span>
+                  <span
+                    className={cn('w-14 shrink-0 text-right font-mono text-xs', tendencia.color)}
+                    title="Unidades vs. periodo anterior"
+                  >
+                    {producto.unidades} {tendencia.simbolo}
+                  </span>
+                  <span className="w-24 shrink-0 text-right font-mono text-xs font-semibold text-ink">
+                    {formatearPrecio(producto.ingresos)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
 
         <div className="rounded-sm border border-hairline bg-canvas p-md">
-          <TituloBloque>Alertas de stock</TituloBloque>
+          <div className="flex items-center justify-between gap-sm">
+            <TituloBloque subtitulo="Agotados primero. Prioriza lo que necesita repos.">
+              Stock crítico
+            </TituloBloque>
+            {data.stock_critico.length > 0 && (
+              <span className="rounded-full bg-[#fff7ed] px-sm py-xxs text-[11px] text-[#b45309]">
+                {data.stock_critico.length} alertas
+              </span>
+            )}
+          </div>
           {data.stock_critico.length === 0 ? (
             <p className="mt-md text-xs text-ink-mute">
               Ningún producto activo está en o bajo su stock mínimo. 👍
             </p>
           ) : (
             <>
-              <p className="mt-xs flex items-center gap-xs text-xs text-[#dc2626]">
-                <AlertTriangle size={14} aria-hidden="true" />
-                {data.stock_critico.length} producto{data.stock_critico.length === 1 ? '' : 's'} en o bajo el mínimo
-              </p>
               <ul className="mt-md flex flex-col">
                 {data.stock_critico.map((producto) => (
                   <li
@@ -333,31 +459,42 @@ function Analitica({ data }: { data: DashboardAnalytics }): React.ReactElement {
                   >
                     <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
                       {producto.nombre}
+                      <span className="ml-1 font-mono text-[11px] text-ink-mute">
+                        · Stock {producto.stock_actual} / mín. {producto.stock_minimo}
+                      </span>
                     </span>
-                    <span className="shrink-0 font-mono text-[11px] text-ink-mute">{producto.sku}</span>
-                    <span
-                      className={cn(
-                        'shrink-0 font-mono text-xs font-semibold',
-                        producto.stock_actual === 0 ? 'text-[#dc2626]' : 'text-ink-secondary'
-                      )}
-                    >
-                      {producto.stock_actual}/{producto.stock_minimo}
-                    </span>
+                    {producto.stock_actual === 0 ? (
+                      <span className="shrink-0 rounded-full bg-[#fef2f2] px-sm py-xxs text-[11px] text-[#dc2626]">
+                        AGOTADO
+                      </span>
+                    ) : (
+                      <span className="shrink-0 font-mono text-xs font-medium text-[#b45309]">
+                        Faltan {producto.stock_minimo - producto.stock_actual}
+                      </span>
+                    )}
                     <Link
                       to={`/admin/reposiciones/nueva?producto_id=${producto.producto_id}`}
-                      className="flex shrink-0 items-center gap-xxs rounded-sm border border-hairline px-xs py-xxs text-[11px] font-semibold text-primary-ink transition-colors hover:border-primary hover:bg-primary/10"
+                      className="shrink-0 text-xs font-medium text-primary-ink transition-colors hover:underline"
                       aria-label={`Reponer ${producto.sku}`}
                     >
-                      Reponer
-                      <ArrowRight size={12} aria-hidden="true" />
+                      Reponer →
                     </Link>
                   </li>
                 ))}
               </ul>
+              <Link to="/admin/inventory" className="mt-md inline-block text-xs text-primary-ink hover:underline">
+                Ver las {data.stock_critico.length} alertas →
+              </Link>
             </>
           )}
         </div>
       </div>
+
+      {/* Notas del rango (diseño) */}
+      <p className="text-[11px] text-ink-mute">
+        Última actualización: {new Date().toLocaleString('es-PE')} · Deltas calculados contra el
+        periodo inmediatamente anterior.
+      </p>
     </div>
   );
 }
