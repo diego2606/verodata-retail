@@ -71,13 +71,45 @@ function generarCodigo() {
 }
 
 async function limpiar() {
+  // HU023: revierte el stock vendido por los pedidos demo antes de borrarlos,
+  // para que cada corrida del seed sea idempotente en el inventario.
+  const movs = await pool.query(
+    `SELECT m.producto_id, m.cantidad, m.tipo
+       FROM movimientos_inventario m
+       JOIN pedidos p ON p.id = m.referencia_id
+      WHERE m.referencia_tipo = 'PEDIDO'
+        AND p.es_invitado = TRUE
+        AND p.email_comprador LIKE $1`,
+    [`%${DOMINIO_DEMO}`]
+  );
+  for (const m of movs.rows) {
+    if (m.tipo === 'SALIDA_VENTA') {
+      await pool.query(
+        `UPDATE inventario
+            SET stock_actual = stock_actual + $2, actualizado_en = NOW()
+          WHERE producto_id = $1`,
+        [m.producto_id, m.cantidad]
+      );
+    }
+  }
+  await pool.query(
+    `DELETE FROM movimientos_inventario m
+       USING pedidos p
+      WHERE m.referencia_id = p.id
+        AND m.referencia_tipo = 'PEDIDO'
+        AND p.es_invitado = TRUE
+        AND p.email_comprador LIKE $1`,
+    [`%${DOMINIO_DEMO}`]
+  );
   const r = await pool.query(
     `DELETE FROM pedidos
       WHERE es_invitado = TRUE
         AND email_comprador LIKE $1`,
     [`%${DOMINIO_DEMO}`]
   );
-  console.log(`[seed-demo] ${r.rowCount} pedidos demo eliminados`);
+  console.log(
+    `[seed-demo] ${r.rowCount} pedidos demo eliminados (stock de ${movs.rowCount} movimientos revisado)`
+  );
 }
 
 async function sembrar() {
@@ -158,6 +190,35 @@ async function sembrar() {
          VALUES ($1, $2, $3, $4, $5, $6)`,
         [pedidoId, it.prod.id, it.prod.nombre, it.prod.sku, it.prod.precio, it.cantidad]
       );
+    }
+
+    // HU023 CA03: cada venta no cancelada descuenta stock de verdad y queda en
+    // el kardex como SALIDA_VENTA con su stock resultante y su fecha histórica.
+    // Top-up mínimo para no agotar el catálogo de demostración.
+    if (estado !== 'CANCELADO') {
+      for (const it of items) {
+        await pool.query(
+          `UPDATE inventario
+              SET stock_actual = stock_actual + ($2 - stock_actual)
+            WHERE producto_id = $1 AND stock_actual < $2`,
+          [it.prod.id, it.cantidad + 1]
+        );
+        const stock = await pool.query(
+          `UPDATE inventario
+              SET stock_actual = stock_actual - $2, actualizado_en = NOW()
+            WHERE producto_id = $1 AND stock_actual >= $2
+            RETURNING stock_actual`,
+          [it.prod.id, it.cantidad]
+        );
+        if ((stock.rowCount ?? 0) > 0) {
+          await pool.query(
+            `INSERT INTO movimientos_inventario
+                (producto_id, tipo, cantidad, stock_resultante, referencia_tipo, referencia_id, creado_en)
+             VALUES ($1, 'SALIDA_VENTA', $2, $3, 'PEDIDO', $4, $5)`,
+            [it.prod.id, it.cantidad, stock.rows[0].stock_actual, pedidoId, creadoEn.toISOString()]
+          );
+        }
+      }
     }
 
     // Timeline auditable: PENDIENTE al nacer; PAGADO ~2h después (si no quedó pendiente).
