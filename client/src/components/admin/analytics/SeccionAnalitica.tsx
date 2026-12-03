@@ -440,8 +440,8 @@ export function ActividadReciente({
             Ver productos →
           </Link>
         </div>
-        {/* Cabecera de columnas (diseño) */}
-        <div className="flex items-center gap-sm text-[11px] uppercase tracking-wide text-ink-mute">
+        {/* Cabecera de columnas (diseño: gap 12) */}
+        <div className="flex items-center gap-md text-[11px] uppercase tracking-wide text-ink-mute">
           <span className="min-w-0 flex-1 truncate">Producto / SKU</span>
           <span className="w-11 shrink-0">Ud.</span>
           <span className="w-[106px] shrink-0 text-right">Ingresos</span>
@@ -463,7 +463,7 @@ export function ActividadReciente({
                 <img
                   src={producto.imagen_url ?? '/brand/logo-verodata.svg'}
                   alt={producto.nombre}
-                  className="h-10 w-10 shrink-0 rounded-xs border border-hairline object-cover"
+                  className="h-10 w-10 shrink-0 rounded-sm border border-hairline object-cover"
                   loading="lazy"
                 />
                 {/* Nombre y SKU (columna del diseño) */}
@@ -474,7 +474,7 @@ export function ActividadReciente({
                   <span className="truncate font-mono text-[11px] text-ink-mute">{producto.sku}</span>
                 </span>
                 <span
-                  className={cn('w-11 shrink-0 text-right font-mono text-[13px]', tendencia.color)}
+                  className={cn('w-11 shrink-0 font-mono text-[13px]', tendencia.color)}
                   title="Unidades vs. periodo anterior"
                 >
                   {producto.unidades} {tendencia.simbolo}
@@ -509,7 +509,7 @@ export function ActividadReciente({
               {data.stock_critico.map((producto) => (
                 <li
                   key={producto.producto_id}
-                  className="flex min-h-[56px] items-center gap-md border-b border-hairline-cool py-sm last:border-b-0"
+                  className="flex min-h-[63px] items-center gap-md border-b border-hairline-cool py-md last:border-b-0"
                 >
                   <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary" title={producto.nombre}>
                     {producto.nombre}
